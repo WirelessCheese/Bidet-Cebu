@@ -29,7 +29,7 @@ const store = (() => {
       const id = (await sb.auth.getSession()).data.session?.user.id ?? 'guest', key = 'bidet-data';
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
-      if (saved?.who !== id || saved.app !== 7) saved = null;
+      if (saved?.who !== id || saved.app !== 8) saved = null;
       let version;
       try { version = await call('data_version'); } catch (e) { if (loaded === null && saved) return { ...saved.data, offline: true }; throw e; }
       if (loaded === id + version) return null;
@@ -38,7 +38,7 @@ const store = (() => {
       const [spots, rooms, reviews, photos, reports] = await Promise.all([all('list_spots'), all('list_rooms'), all('list_reviews'), all('list_photos'), user?.admin ? all('list_reports') : []]);
       const data = { spots, rooms, reviews, photos, reports };
       loaded = id + version;
-      try { user?.admin ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify({ app: 7, who: id, version, at: Date.now(), data })); } catch {}
+      try { user?.admin ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify({ app: 8, who: id, version, at: Date.now(), data })); } catch {}
       return data;
     },
     vouch: (target, on) => call('vouch', { target, is_on: on }),
@@ -49,7 +49,7 @@ const store = (() => {
     // Returns the CR it was saved to. That can be an existing one if the new CR was already listed.
     saveRating: (rating, room, spot) => call('save_rating', { rating, room_data: room, spot_data: spot }),
     editSpot: (target, name) => call('edit_spot', { target, new_name: name }),
-    editRoom: (target, place, type) => call('edit_room', { target, new_place: place, new_type: type }),
+    editRoom: (target, place, type, layout, urinals) => call('edit_room', { target, new_place: place, new_type: type, new_layout: layout, new_urinals: urinals }),
     drop: (kind, target) => call({ spot: 'delete_spot', room: 'delete_room', rev: 'delete_review', pic: 'delete_photo' }[kind], { target }),
     report: (kind, target, why) => call('report', { kind, target, why }),
     keepReported: target => call('keep_reported', { target }),

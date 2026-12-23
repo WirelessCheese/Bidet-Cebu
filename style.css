@@ -80,3 +80,9 @@ h2.t{font-size:24px;margin-bottom:6px}h3{margin:18px 0 6px;font-size:20px}.grow{
 .tag.trust{background:light-dark(#8a5a00,#f2c14e);color:light-dark(#fff,#241a00)}
 .name{border:0;background:none;padding:0 2px;min-height:32px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;overflow-wrap:anywhere}
 .vouch{margin-inline-end:8px!important}.vouch[aria-pressed=true]{background:var(--main);color:var(--on);border-color:var(--main)}.vn{margin-top:6px}.q{display:block;margin-top:4px;overflow-wrap:anywhere}
+
+.ph img,#big img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+.labs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.labs span{border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-weight:600;font-size:15px}
+.wrong{border-top:1px solid var(--line);margin-top:20px;padding-top:8px}.wrong button{text-align:left}
+.flag{display:inline-flex;align-items:center;gap:6px;font-size:15px}figcaption .flag{margin-top:8px}
+figcaption>small{display:block}

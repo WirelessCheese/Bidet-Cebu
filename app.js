@@ -7,9 +7,17 @@ const ACCESS={free:'Free for anyone',customer:'Customers only',paid:'Pay to use'
 const RATE=[['pressure','Water pressure','Trickle','Power wash'],['clean','Cleanliness','Avoid','Spotless'],['cond','Bidet condition','Broken or leaking','Like new']];
 const TICK=[['soap','Soap'],['tissue','Tissue'],['lock','Door locks'],['pwd','PWD friendly']];
 const TYPE={Men:'Men',Women:'Women','All-gender':'All-gender',PWD:'PWD','':'Not sure'};
-const REASON={gross:'Gross or inappropriate',person:'Shows a person',wrong:'Wrong place or CR',spam:'Spam or fake',other:'Something else'};
-const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['photo','Has photo']];
-const VERSION='0.7.1';
+const LAYOUT={private:'Private room',shared:'Shared','':'Not sure'};
+const YESNO={yes:'Yes',no:'No','':'Not sure'};
+const canUrinal=(type,layout)=>layout==='shared'&&(type==='Men'||type==='All-gender');
+const yn=b=>b===true?'yes':b===false?'no':'',bool=v=>v==='yes'?true:v==='no'?false:null;
+const labels=m=>[m.layout&&LAYOUT[m.layout],m.urinals===true&&'Urinals',m.urinals===false&&'No urinals'].filter(Boolean);
+// Each kind of report only offers reasons that make sense for it.
+const REASON={photo:{gross:'Gross or inappropriate',person:'Shows a person',wrong:'Wrong place or CR',spam:'Spam or fake',other:'Something else'},
+  review:{spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
+  spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
+const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['private','Private room'],['photo','Has photo']];
+const VERSION='0.7.2';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -42,7 +50,7 @@ const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 function stat(m){
   const r=m.r||revs.filter(x=>x.room===m.id).sort((a,b)=>b.at-a.at),last=r[0]||{};
   const f=k=>avg(r.map(x=>x[k]).filter(Number.isFinite));
-  return {r,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),pics:pics.filter(p=>p.room===m.id).length,
+  return {r,layout:m.layout,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),pics:pics.filter(p=>p.room===m.id).length,
     score:avg(r.map(x=>avg(RATE.map(k=>x[k[0]]).filter(Number.isFinite))).filter(Number.isFinite))};
 }
 // A place shows the average of its CRs.
@@ -121,7 +129,7 @@ map.on('dragstart',settle);
 function shown(){
   const q=S.q.trim().toLowerCase(),f=S.fil;
   // One CR has to match every filter, not a mix of different CRs.
-  const ok=t=>(!f.includes('bidet')||hosed(t.kind))&&(!f.includes('strong')||t.pressure>=4)&&(!f.includes('clean')||t.clean>=4)&&(!f.includes('free')||t.access==='free')&&(!f.includes('photo')||t.pics);
+  const ok=t=>(!f.includes('bidet')||hosed(t.kind))&&(!f.includes('strong')||t.pressure>=4)&&(!f.includes('clean')||t.clean>=4)&&(!f.includes('free')||t.access==='free')&&(!f.includes('private')||t.layout==='private')&&(!f.includes('photo')||t.pics);
   return spots.map(s=>[s,sum(s)]).filter(([s,t])=>(!q||(s.name+' '+areaOf(s)).toLowerCase().includes(q))&&(!f.length||t.all.some(ok)))
     .sort(([a,x],[b,y])=>S.near&&me?meters(a.lat,a.lng)-meters(b.lat,b.lng):(y.score??-1)-(x.score??-1)).map(x=>x[0]);
 }
@@ -134,8 +142,9 @@ function list(){
   if(!a.length)return`<div class="empty"><h2>Nothing matches</h2><p>Try a different search or turn off a filter.</p><button data-act="clear">Clear filters</button></div>`;
   return a.map(s=>{const t=sum(s);return`<button class="row" data-open="${esc(s.id)}"><span class="sc" style="background:${col(t)}">${t.kind==='none'?'×':num(t.score)}</span><span class="grow"><b>${esc(s.name)}</b><small>${esc([far(meters(s.lat,s.lng)),t.n>1?t.n+' CRs':KIND[t.kind],areaOf(s)].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`}).join('');
 }
+const flag='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1h1.6v1H13l-2 3.5L13 9H4.6v6H3z"/></svg>';
 const badge=t=>`<span class="sc" style="background:${col(t)}">${t.kind==='none'?'×':num(t.score)}</span>`;
-const roomRow=(m,act)=>{const t=stat(m);return`<button class="row" ${act}="${esc(m.id)}">${badge(t)}<span class="grow"><b>${esc(roomName(m))}</b><small>${esc([KIND[t.kind],t.r.length+(t.r.length===1?' rating':' ratings')].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`};
+const roomRow=(m,act)=>{const t=stat(m);return`<button class="row" ${act}="${esc(m.id)}">${badge(t)}<span class="grow"><b>${esc(roomName(m))}</b><small>${esc([...labels(m),KIND[t.kind],t.r.length+(t.r.length===1?' rating':' ratings')].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`};
 // Looks up the area's name once, when a place outside Metro Cebu is added.
 async function lookUp(lat,lng){
   if(area(lat,lng))return'';
@@ -154,8 +163,8 @@ function detail(){
 <div class="head">${badge(t)}<div><h2>${esc(s.name)}</h2><small>${esc([areaOf(s),far(meters(s.lat,s.lng))].filter(Boolean).join(' · '))}</small></div></div>
 <div class="acts"><a href="https://www.google.com/maps/dir/?api=1&destination=${+s.lat},${+s.lng}" target="_blank" rel="noopener">Directions</a></div>
 ${rs.length===1?roomBody(rs[0]):rs.length?`<h3>${rs.length} CRs here</h3>${rs.map(m=>roomRow(m,'data-room')).join('')}`:'<p>No CRs listed here yet.</p>'}
-<div class="acts"><button data-act="newroom">Add another CR here</button>${s.mine||user?.admin?`<button data-edit="spot" data-id="${esc(s.id)}">Edit name</button>`:''}${user?.admin&&spots.length>1?'<button data-merge="spot">Merge with another place</button>':''}${s.mine?'':`<button data-rep="spot" data-id="${esc(s.id)}">Report place</button>`}
-${canDrop(s,posts)?ask('spot',s.id,'Delete this place','Yes, delete it with everything in it'):''}</div>`;
+<div class="acts"><button data-act="newroom">Add another CR here</button>${s.mine||user?.admin?`<button data-edit="spot" data-id="${esc(s.id)}">Edit name</button>`:''}${user?.admin&&spots.length>1?'<button data-merge="spot">Merge with another place</button>':''}${canDrop(s,posts)?ask('spot',s.id,'Delete this place','Yes, delete it with everything in it'):''}</div>
+${s.mine?'':`<p class="wrong"><button class="flag" data-rep="spot" data-id="${esc(s.id)}">${flag}Report this place</button></p>`}`;
 }
 function room(){
   const m=rooms.find(x=>x.id===S.room),s=m&&spots.find(x=>x.id===m.spot);
@@ -186,12 +195,12 @@ ${user?.admin&&p.badge!=='admin'?`<div class="card" style="margin-top:12px"><b>A
 function roomBody(m,titled){
   const t=stat(m),mine=t.r.find(x=>x.mine),id=esc(m.id),others=[...revs,...pics].filter(p=>p.room===m.id);
   const fact=[KIND[t.kind],ACCESS[t.access]&&ACCESS[t.access]+(t.access==='paid'&&t.fee?' (₱'+t.fee+')':'')].filter(Boolean).join(' · ');
-  return`${titled?'':`<h3>${esc(roomName(m))}</h3>`}<p>${esc(fact)}</p>
+  return`${titled?'':`<h3>${esc(roomName(m))}</h3>`}${labels(m).length?`<p class="labs">${labels(m).map(x=>`<span>${x}</span>`).join('')}</p>`:''}<p>${esc(fact)}</p>
 ${RATE.map(([k,n])=>t[k]==null?'':`<div class="bar"><span>${n}</span><i style="--w:${t[k]*20}%"></i><b>${num(t[k])}</b></div>`).join('')}
 <div class="acts"><button class="go" data-rate="${id}">${mine?'Edit my rating':'Rate this CR'}</button><button data-photo="${id}">Add a photo</button></div>
 ${strip(m)}
 <h3>${t.r.length} ${t.r.length===1?'rating':'ratings'}</h3>${t.r.some(r=>!r.mine)?'<small>Been here too? Vouch for ratings that are accurate.</small>':''}
-${t.r.map(r=>`<div class="rev"><div class="by">${who(r)}</div><small>${day(r.at)}</small>${r.text?`<p>${esc(r.text)}</p>`:''}<small>${esc([...RATE.filter(k=>Number.isFinite(r[k[0]])).map(k=>k[1]+' '+r[k[0]]),...TICK.filter(k=>r[k[0]]).map(k=>k[1])].join(' · '))}</small>${vouchBtn(r)}${r.mine||user?.admin?ask('rev',r.id,'Delete rating','Yes, delete this rating'):''}${r.mine?'':`<button class="quiet" data-rep="review" data-id="${esc(r.id)}">Report</button>`}</div>`).join('')}
+${t.r.map(r=>`<div class="rev"><div class="by">${who(r)}</div><small>${day(r.at)}</small>${r.text?`<p>${esc(r.text)}</p>`:''}<small>${esc([...RATE.filter(k=>Number.isFinite(r[k[0]])).map(k=>k[1]+' '+r[k[0]]),...TICK.filter(k=>r[k[0]]).map(k=>k[1])].join(' · '))}</small>${vouchBtn(r)}${r.mine||user?.admin?ask('rev',r.id,'Delete rating','Yes, delete this rating'):''}${r.mine?'':`<button class="flag" data-rep="review" data-id="${esc(r.id)}">${flag}Report rating</button>`}</div>`).join('')}
 <div class="acts">${m.mine||user?.admin?`<button data-edit="room" data-id="${id}">Edit CR details</button>`:''}${user?.admin&&inSpot(m.spot).length>1?`<button data-merge="room" data-id="${id}">Merge with another CR</button>`:''}${titled&&canDrop(m,others)?ask('room',m.id,'Delete this CR','Yes, delete this CR'):''}</div>`;
 }
 /* photos */
@@ -202,7 +211,7 @@ function strip(m){
   if(mode==='never')return`<p><small>${a.length} ${a.length===1?'photo':'photos'} hidden by your settings.</small></p>`;
   if(mode==='ask'&&!open1.has(m.id))return`<button class="reveal" data-show="${esc(m.id)}">${cam}<span>Tap to see ${a.length===1?'the photo':a.length+' photos'}</span><small>These are real toilet photos.</small></button>`;
   return`<div class="strip" tabindex="0" aria-label="Photos, newest first">${a.map(p=>`<figure><div class="ph">${urls[p.id]?`<img src="${urls[p.id]}" alt="Toilet and bidet">`:`<span data-load="${esc(p.id)}">Loading…</span>`}</div>
-<figcaption><div class="by">${who(p)}</div><small>${day(p.at)}${p.hidden?' · hidden after reports':''}</small>${p.mine||user?.admin?ask('pic',p.id,'Delete photo','Yes, delete it'):''}${p.mine?'':`<button class="quiet" data-rep="photo" data-id="${esc(p.id)}">Report</button>`}</figcaption></figure>`).join('')}</div>${a.length>1?'<small>Newest first. Swipe for more.</small>':''}`;
+<figcaption><div class="by">${who(p)}</div><small>${day(p.at)}${p.hidden?' · hidden after reports':''}</small>${p.mine||user?.admin?ask('pic',p.id,'Delete photo','Yes, delete it'):''}${p.mine?'':`<button class="flag" data-rep="photo" data-id="${esc(p.id)}">${flag}Report photo</button>`}</figcaption></figure>`).join('')}</div>${a.length>1?'<small>Newest first. Swipe for more.</small>':''}`;
 }
 const eye=new IntersectionObserver(es=>es.forEach(async e=>{
   if(!e.isIntersecting)return;const el=e.target,p=pics.find(x=>x.id===el.dataset.load);eye.unobserve(el);if(!p)return;
@@ -265,21 +274,26 @@ function same(){return`<h2 class="t">Is this the same place?</h2><p>You’re add
 ${twins(S.draft).map(([s,d])=>spotRow(s,'data-same',d)).join('')}<div class="acts"><button class="go" data-act="differs">No, it’s a different place</button></div>`}
 /* reports, editing, merging, settings */
 function report(){return`<form id="rform"><h2 class="t">What’s wrong with this ${S.rep.kind==='spot'?'place':S.rep.kind==='review'?'rating':'photo'}?</h2>
-<fieldset><legend>Reason</legend><div class="seg one">${Object.entries(REASON).map(([k,n])=>`<label><input type="radio" name="reason" id="reason-${k}" value="${k}">${n}</label>`).join('')}</div></fieldset>
+<fieldset><legend>Reason</legend><div class="seg one">${Object.entries(REASON[S.rep.kind]).map(([k,n])=>`<label><input type="radio" name="reason" id="reason-${k}" value="${k}">${n}</label>`).join('')}</div></fieldset>
 <small>Reports are private. The person won’t know who reported them.</small><div class="acts" style="margin:0"><button class="go">Send report</button><button type="button" data-act="undo">Cancel</button></div></form>`}
 function reports(){
   return`<button data-act="back">Back to the list</button><h2 class="t" style="margin-top:12px">Reports</h2>${reps.length?reps.map(r=>{
-    const s=spots.find(x=>x.id===r.spot),m=rooms.find(x=>x.id===r.room),k=r.kind==='spot'?'spot':r.kind==='photo'?'pic':'rev',v=revs.find(x=>x.id===r.target),p=pics.find(x=>x.id===r.target);
-    return`<div class="rev"><b>${{spot:'Place',photo:'Photo',review:'Rating'}[r.kind]} at ${esc(s?.name||'a removed place')}</b><small>${esc([m&&roomName(m),r.people+(r.people==1?' person':' people'),r.reasons.map(x=>REASON[x]).join(', '),r.hidden&&'hidden for now'].filter(Boolean).join(' · '))}</small>
+    const what={spot:'place',photo:'photo',review:'rating'}[r.kind],s=spots.find(x=>x.id===r.spot),m=rooms.find(x=>x.id===r.room),k=r.kind==='spot'?'spot':r.kind==='photo'?'pic':'rev',v=revs.find(x=>x.id===r.target),p=pics.find(x=>x.id===r.target);
+    return`<div class="rev"><b>${{spot:'Place',photo:'Photo',review:'Rating'}[r.kind]} at ${esc(s?.name||'a removed place')}</b><small>${esc([m&&roomName(m),r.hidden&&'hidden from everyone for now'].filter(Boolean).join(' · '))}</small>
+<p style="margin:6px 0"><b>${esc(r.reasons.map(x=>REASON[r.kind][x]||x).join(', '))}</b>, reported by ${r.people} ${r.people==1?'person':'people'}</p>
+${p?(open1.has(p.id)||pref('photos','ask')==='always'?`<div class="ph">${urls[p.id]?`<img src="${urls[p.id]}" alt="Toilet and bidet">`:`<span data-load="${esc(p.id)}">Loading…</span>`}</div>`:`<button class="reveal" data-show="${esc(p.id)}">${cam}<span>Tap to see the photo</span></button>`):''}
 ${v?`<div class="by" style="margin-top:8px">${who(v)}</div>${v.text?`<p>${esc(v.text)}</p>`:''}`:''}${p?`<div class="by" style="margin-top:8px">${who(p)}</div>`:''}
-<div class="acts">${m?`<button data-room="${esc(m.id)}">Open CR</button>`:s?`<button data-open="${esc(s.id)}">Open place</button>`:''}<button data-keep="${esc(r.target)}">${r.hidden?'Put it back':'Keep it'}</button>${ask(k,r.target,'Delete','Yes, delete it')}</div></div>`}).join(''):'<p>Nothing to check right now.</p>'}`;
+<div class="acts"><button class="go" data-keep="${esc(r.target)}">${r.hidden?'Put '+what+' back':'Keep '+what}</button>${ask(k,r.target,'Delete '+what,'Yes, delete it')}${m?`<button class="quiet" data-room="${esc(m.id)}">Go to this CR</button>`:s?`<button class="quiet" data-open="${esc(s.id)}">Go to this place</button>`:''}</div><small>${r.hidden?'Putting it back':'Keeping it'} closes the report.</small></div>`}).join(''):'<p>Nothing to check right now.</p>'}`;
 }
 function edit(){
-  const e=S.ed;return`<form id="eform"><h2 class="t">${e.kind==='spot'?'Edit name':'Edit CR details'}</h2>${e.kind==='spot'?`<label class="f">Name of the place<input type="text" id="ename" maxlength="80" value="${esc(e.name)}"></label>`:whereIn('e',e.place,e.type)}
+  const e=S.ed;return`<form id="eform"><h2 class="t">${e.kind==='spot'?'Edit name':'Edit CR details'}</h2>${e.kind==='spot'?`<label class="f">Name of the place<input type="text" id="ename" maxlength="80" value="${esc(e.name)}"></label>`:whereIn('e',e.place,e.type)+layoutIn('e',e.type,e.layout,e.urinals)}
 <div class="acts" style="margin:0"><button class="go" id="esave">Save</button><button type="button" data-act="undo">Cancel</button></div></form>`;
 }
 const whereIn=(p,place,type)=>`<label class="f">Where is the CR? (optional)<input type="text" id="${p}place" maxlength="140" value="${esc(place)}" placeholder="3rd floor, beside the food court"></label>
 <fieldset><legend>Which CR?</legend><div class="seg two">${Object.entries(TYPE).map(([v,n])=>`<label><input type="radio" name="${p}type" id="${p}type-${v||'none'}" value="${v}"${type===v?' checked':''}>${n}</label>`).join('')}</div></fieldset>`;
+const radios=(name,o,on)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${name}" id="${name}-${v||'none'}" value="${v}"${on===v?' checked':''}>${n}</label>`).join('');
+const layoutIn=(p,type,layout,urinals,known)=>`${known?'':`<fieldset><legend>Private or shared? (optional)</legend><div class="seg">${radios(p+'layout',{...LAYOUT,private:'Private'},layout)}</div><div class="ends"><span>Private is one person at a time. Shared has several cubicles.</span></div></fieldset>`}
+<fieldset id="ubox"${canUrinal(type,layout)?'':' hidden'}><legend>Are there urinals? (optional)</legend><div class="seg">${radios(p+'urinals',YESNO,urinals)}</div></fieldset>`;
 function merge(){
   const g=S.mg,isSpot=g.kind==='spot',me0=isSpot?spots.find(x=>x.id===g.id):rooms.find(x=>x.id===g.id);if(!me0)return detail();
   const opts=isSpot?around(me0,1e7).filter(([s])=>s.id!==g.id).slice(0,12).map(([s,d])=>[s,s.name,d]):inSpot(me0.spot).filter(m=>m.id!==g.id).map(m=>[m,roomName(m)]);
@@ -295,7 +309,7 @@ function settings(){
 <p><small>These are saved on this device only.</small></p>`;
 }
 // A delete button that asks once more before doing anything.
-const ask=(kind,id,label,yes)=>S.sure===kind+id?`<span class="acts"><button class="bad" data-del="${kind}" data-id="${esc(id)}">${yes}</button><button data-act="keep">Keep it</button></span>`:`<button class="bad" data-sure="${esc(kind+id)}">${label}</button>`;
+const ask=(kind,id,label,yes)=>S.sure===kind+id?`<span class="acts"><button class="bad" data-del="${kind}" data-id="${esc(id)}">${yes}</button><button data-act="keep">Cancel</button></span>`:`<button class="bad" data-sure="${esc(kind+id)}">${label}</button>`;
 function signin(){return`<div class="empty"><h2>Sign in to add or rate</h2><p>Browsing stays open to everyone. You’ll pick a username next, so your real name never shows.</p>
 <div class="stack"><button class="go" data-with="google">Continue with Google</button><button class="go" data-with="github">Continue with GitHub</button><button data-act="cancel">Not now</button></div>
 <p style="margin-top:16px"><small>We use your account only to sign you in, and other users never see your email. <a href="privacy.html">Privacy policy</a></small></p></div>`}
@@ -321,7 +335,8 @@ function form(){
   const m=rooms.find(x=>x.id===d.room),s=spots.find(x=>x.id===d.spot);
   return`<form id="form" novalidate><h2 class="t">${d.isNew?'Rate the new place':'Rate '+esc(s?.name)}</h2>
 ${d.isNew?`<label class="f">Name of the place<input type="text" id="name" maxlength="80" value="${esc(d.name)}" placeholder="Mall, café or building"></label>`:''}
-${d.newRoom?whereIn('',d.place,d.type):`<p class="card">${esc(roomName(m))}</p>`}
+${d.newRoom?whereIn('',d.place,d.type):`<p class="card">${esc([roomName(m),...labels(m)].join(' · '))}</p>`}
+${d.newRoom||!m?.layout?layoutIn('',d.newRoom?d.type:m?.type,d.layout,d.urinals):canUrinal(m.type,m.layout)&&m.urinals==null?layoutIn('',m.type,m.layout,d.urinals,true):''}
 <fieldset><legend>What do you wash with?</legend><div class="seg two">${opt('kind',KIND)}</div></fieldset>
 ${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(d.kind)?' hidden':''}><legend>${n}</legend><div class="seg">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="${k}" id="${k}-${i}" value="${i}"${d[k]===i?' checked':''}>${i}</label>`).join('')}</div><div class="ends"><span>${lo}</span><span>${hi}</span></div></fieldset>`).join('')}
 <fieldset><legend>What else is there?</legend><div class="tick">${TICK.map(([k,n])=>`<label><input type="checkbox" id="${k}"${d[k]?' checked':''}>${n}</label>`).join('')}</div></fieldset>
@@ -365,7 +380,7 @@ function rate(id){
 }
 const newroom=()=>{const id=S.id;if(gate({act:'newroom',id}))go('form',{room:null,draft:{...blank,spot:id,newRoom:true}})};
 const addPhoto=id=>{if(gate({act:'open',id}))go('photo',{id:rooms.find(m=>m.id===id).spot,room:id,after:false})};
-const blank={name:'',place:'',type:null,kind:'',pressure:null,clean:null,cond:null,access:'free',fee:'',text:'',anon:false};
+const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,access:'free',fee:'',text:'',anon:false};
 function why(e){
   const m=String(e?.message||e);
   if(/fetch|network|load failed/i.test(m))return'That didn’t save. Check your internet and try again.';
@@ -394,6 +409,7 @@ async function save(){
   if(hosed(d.kind)){r.pressure=d.pressure;r.cond=d.cond}
   if(d.access==='paid'&&+d.fee>0)r.fee=+d.fee;
   for(const[k]of TICK)r[k]=!!d[k];
+  r.layout=d.layout||'';r.urinals=bool(d.urinals);
   try{
     const id=await store.saveRating(r,d.newRoom?{spot:d.spot,place:(d.place||'').trim(),type:d.type}:null,d.isNew?{id:d.spot,name:d.name.trim(),area:d.area??=await lookUp(d.lat,d.lng),lat:d.lat,lng:d.lng}:null);
     await refresh();
@@ -421,7 +437,7 @@ async function act(fn,done,fail){
 }
 const saveEdit=()=>{
   const e=S.ed;if(e.kind==='spot'&&!e.name.trim())return say('The place needs a name.');
-  act(()=>e.kind==='spot'?store.editSpot(e.id,e.name):store.editRoom(e.id,e.place,e.type),()=>{undo();say('Saved.')},'edit');
+  act(()=>e.kind==='spot'?store.editSpot(e.id,e.name):store.editRoom(e.id,e.place,e.type,e.layout||'',canUrinal(e.type,e.layout)?bool(e.urinals):null),()=>{undo();say('Saved.')},'edit');
 };
 const sendReport=()=>{
   const w=document.querySelector('[name=reason]:checked')?.value;if(!w)return say('Choose a reason.');
@@ -454,11 +470,11 @@ document.addEventListener('click',e=>{
   if(D.room)return openRoom(D.room);
   if(D.rate)return rate(D.rate);
   if(D.photo)return addPhoto(D.photo);
-  if(D.show){open1.add(D.show);return fresh()}
+  if(D.show){open1.add(D.show);if(S.view==='reports'){const y=$('panel').scrollTop;draw();$('panel').scrollTop=y;return}return fresh()}
   if(D.pick){const has=inSpot(D.pick).length;S.id=D.pick;return has?go('pick',{draft:null}):newroom()}
   if(D.same){Object.assign(S.draft,{isNew:false,spot:D.same});S.id=D.same;return save()}
   if(D.rep){if(gate({act:'open',id:S.room||S.id}))go('report',{rep:{kind:D.rep,id:D.id}});return}
-  if(D.edit){const x=(D.edit==='spot'?spots:rooms).find(x=>x.id===D.id);return go('edit',{ed:{...x,kind:D.edit}})}
+  if(D.edit){const x=(D.edit==='spot'?spots:rooms).find(x=>x.id===D.id);return go('edit',{ed:{...x,urinals:yn(x.urinals),kind:D.edit}})}
   if(D.merge)return go('merge',{mg:{kind:D.merge,id:D.id||S.id}});
   if(D.to)return go('merge',{mg:{...S.mg,to:D.to}});
   if(D.vouch)return vouch(D.vouch);
@@ -486,13 +502,15 @@ document.addEventListener('click',e=>{
   const i=e.target.closest('.ph img'),d=$('big');
   if(i){d.querySelector('img').src=i.src;d.showModal()}else if(d.open&&e.target.closest('#big'))d.close();
 });
+// Makes saving other people's photos less casual. It can't stop screenshots.
+for(const k of['contextmenu','dragstart'])document.addEventListener(k,e=>{if(e.target.closest?.('.ph img,#big img'))e.preventDefault()});
 document.addEventListener('submit',e=>{e.preventDefault();({pform:saveProfile,eform:saveEdit,rform:sendReport,form:save})[e.target.id]?.()});
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='q'){S.q=t.value;$('body').innerHTML=list();drawPins();return}
   if(t.id==='xy'){const m=t.value.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);if(m){onMap(+m[1],+m[2])?(say(''),map.setView([+m[1],+m[2]],17)):say('Those coordinates don’t look right.')}return}
   if(t.name?.startsWith('set-')){setPref(t.name.slice(4),t.value);theme();return}
-  if(S.view==='edit'){if(t.id==='ename')S.ed.name=t.value;if(t.id==='eplace')S.ed.place=t.value;if(t.name==='etype')S.ed.type=t.value;return}
+  if(S.view==='edit'){if(t.id==='ename')S.ed.name=t.value;if(t.id==='eplace')S.ed.place=t.value;if(/^e(type|layout|urinals)$/.test(t.name)){S.ed[t.name.slice(1)]=t.value;$('ubox').hidden=!canUrinal(S.ed.type,S.ed.layout)}return}
   if(S.view==='photo'){if(t.name==='anon')S.pic.anon=t.value==='1';return}
   if(S.view==='account'){
     const p=S.prof,[k,c]=p.avatar.split('-');
@@ -503,7 +521,8 @@ document.addEventListener('input',e=>{
   }
   const d=S.draft;if(!d)return;
   if(t.name==='anon'){d.anon=t.value==='1';return}
-  if(t.type==='radio')d[t.name]=t.name==='kind'||t.name==='type'?t.value:+t.value;else d[t.id]=t.type==='checkbox'?t.checked:t.value;
+  if(t.type==='radio')d[t.name]=['kind','type','layout','urinals'].includes(t.name)?t.value:+t.value;else d[t.id]=t.type==='checkbox'?t.checked:t.value;
+  if((t.name==='type'||t.name==='layout')&&$('ubox'))$('ubox').hidden=!canUrinal(d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type,d.layout);
   if(t.name==='kind')for(const k of['pressure','cond'])document.querySelector(`[data-r=${k}]`).hidden=!hosed(d.kind);
   if(t.id==='access')$('feebox').hidden=t.value!=='paid';
 });
