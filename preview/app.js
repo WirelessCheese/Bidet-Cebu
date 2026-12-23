@@ -17,7 +17,7 @@ const REASON={photo:{nude:'Nudity or sexual',gore:'Blood or gore',person:'Shows 
   review:{words:'Flagged by the word filter',spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.10';
+const VERSION='0.10.1';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -444,10 +444,10 @@ let offer=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;if(S.view==='install')draw()});
 addEventListener('appinstalled',()=>{offer=null;if(S.view==='install')draw();say('Libang is installed. Look for it with your other apps.')});
 const gi=d=>`<svg class="gi" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
-const G={share:gi('<path d="M12 15V3m0 0L8 7m4-4 4 4M7 11H5v10h14V11h-2"/>'),dots:gi('<path stroke-width="4" d="M5 12h.01M12 12h.01M19 12h.01"/>'),vdots:gi('<path stroke-width="4" d="M12 5v.01M12 12v.01M12 19v.01"/>'),lines:gi('<path d="M4 7h16M4 12h16M4 17h16"/>'),down:gi('<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>'),plus:gi('<path d="M4 4h16v16H4zM12 8v8m-4-4h8"/>')};
+const G={share:gi('<path d="M12 15V3m0 0L8 7m4-4 4 4M7 11H5v10h14V11h-2"/>'),dots:gi('<path stroke-width="4" d="M5 12h.01M12 12h.01M19 12h.01"/>'),vdots:gi('<path stroke-width="4" d="M12 5v.01M12 12v.01M12 19v.01"/>'),lines:gi('<path d="M4 7h16M4 12h16M4 17h16"/>'),down:gi('<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>'),page:gi('<path d="M4 7h16M4 12h16M4 17h10"/>'),more:gi('<path d="m5 9 7 7 7-7"/>'),plus:gi('<path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM12 8v8m-4-4h8"/>')};
 const HOW={
-  iphone:['iPhone',[['Safari',[`Tap ${G.share} <b>Share</b>. If you don’t see it, tap ${G.dots} next to the address bar first.`,`Scroll down and tap ${G.plus} <b>Add to Home Screen</b>.`,'If you see <b>Open as Web App</b>, leave it on.','Tap <b>Add</b>.']],
-    ['Chrome',[`Tap ${G.share} in the address bar.`,`Scroll down and tap ${G.plus} <b>Add to Home Screen</b>, then <b>Add</b>.`]]],'The app starts signed out, even if you’re signed in on Safari. Sign in once inside it.'],
+  iphone:['iPhone',[['Safari',[`Tap ${G.page} at the left of the address bar. On some iPhones it’s ${G.dots} instead.`,`Tap ${G.share} <b>Share</b>. Older iPhones show this button right away, so start here.`,`Tap ${G.more} <b>View More</b>, or scroll down if you don’t see it.`,`Tap ${G.plus} <b>Add to Home Screen</b>.`,'Leave <b>Open as Web App</b> on, then tap <b>Add</b>.']],
+    ['Chrome',[`Tap ${G.share} in the address bar.`,`Tap ${G.more} <b>View More</b> or scroll down.`,`Tap ${G.plus} <b>Add to Home Screen</b>, then <b>Add</b>.`]]],'The app starts signed out, even if you’re signed in on Safari. Sign in once inside it.'],
   android:['Android',[['Chrome',[`Tap ${G.vdots} at the top right.`,'Tap <b>Add to Home screen</b>.','Tap <b>Install</b>.']],
     ['Samsung Internet',[`Tap ${G.down} in the address bar, then <b>Install</b>.`,`No icon there? Tap ${G.lines} at the bottom right, then <b>Add page to</b>, then <b>Home screen</b>.`]],
     ['Other browsers',[`Open the menu and look for <b>Install</b>, <b>Add to Home screen</b> or <b>Add to</b>. This includes Huawei Browser, Opera and Firefox.`,'Not there? Open Libang in Chrome.']]],''],
