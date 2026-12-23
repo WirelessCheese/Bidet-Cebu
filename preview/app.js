@@ -17,7 +17,7 @@ const REASON={photo:{gross:'Gross or inappropriate',person:'Shows a person',wron
   review:{spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.8.3';
+const VERSION='0.8.4';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -252,18 +252,22 @@ ${t.r.map(r=>`<div class="rev"><div class="by">${who(r)}</div><small>${day(r.at)
 <div class="acts">${m.mine||user?.admin?`<button data-edit="room" data-id="${id}">Edit CR details</button>`:''}${user?.admin&&inSpot(m.spot).length>1?`<button data-merge="room" data-id="${id}">Merge with another CR</button>`:''}${titled&&canDrop(m,others)?ask('room',m.id,'Delete this CR','Yes, delete this CR'):''}</div>`;
 }
 /* photos */
-const urls={},open1=new Set();
+const urls={},open1=new Set(),shut=new Set();
+// The photo sits on a blurred copy of itself, so any shape fills the frame.
+const shotOf=id=>`<i class="blur" style="background-image:url(${urls[id]})"></i><img src="${urls[id]}" alt="Toilet and bidet">`;
+const frame=(id,key)=>`<div class="ph">${urls[id]?shotOf(id):`<span data-load="${esc(id)}">Loading…</span>`}<button class="veil" data-hide="${esc(key)}">Hide</button></div>`;
+const seen=(key,mode)=>!shut.has(key)&&(mode==='always'||open1.has(key));
 const roomPics=id=>pics.filter(p=>p.room===id).sort((a,b)=>b.at-a.at);
 function strip(m){
   const a=roomPics(m.id),mode=pref('photos','ask');if(!a.length)return'';
   if(mode==='never')return`<p><small>${a.length} ${a.length===1?'photo':'photos'} hidden by your settings.</small></p>`;
-  if(mode==='ask'&&!open1.has(m.id))return`<button class="reveal" data-show="${esc(m.id)}">${cam}<span>Tap to see ${a.length===1?'the photo':a.length+' photos'}</span><small>These are real toilet photos.</small></button>`;
-  return`<div class="strip" tabindex="0" aria-label="Photos, newest first">${a.map(p=>`<figure><div class="ph">${urls[p.id]?`<img src="${urls[p.id]}" alt="Toilet and bidet">`:`<span data-load="${esc(p.id)}">Loading…</span>`}</div>
+  if(!seen(m.id,mode))return`<button class="reveal" data-show="${esc(m.id)}">${cam}<span>Tap to see ${a.length===1?'the photo':a.length+' photos'}</span><small>These are real toilet photos.</small></button>`;
+  return`<div class="strip" tabindex="0" aria-label="Photos, newest first">${a.map(p=>`<figure>${frame(p.id,m.id)}
 <figcaption><div class="by">${who(p)}</div><small>${day(p.at)}${p.hidden?' · hidden after reports':''}</small>${p.mine||user?.admin?ask('pic',p.id,'Delete photo','Yes, delete it'):''}${p.mine?'':`<button class="flag" data-rep="photo" data-id="${esc(p.id)}">${flag}Report photo</button>`}</figcaption></figure>`).join('')}</div>${a.length>1?'<small>Newest first. Swipe for more.</small>':''}`;
 }
 const eye=new IntersectionObserver(es=>es.forEach(async e=>{
   if(!e.isIntersecting)return;const el=e.target,p=pics.find(x=>x.id===el.dataset.load);eye.unobserve(el);if(!p)return;
-  try{urls[p.id]??=await store.photo(p.path);const i=new Image();i.src=urls[p.id];i.alt='Toilet and bidet';el.replaceWith(i)}
+  try{urls[p.id]??=await store.photo(p.path);el.outerHTML=shotOf(p.id)}
   catch(x){oops('photo',x);el.textContent='This photo couldn’t be loaded.'}
 }),{rootMargin:'200px'});
 // Shrinks the photo. Redrawing it also drops the location and camera details phones add.
@@ -304,7 +308,7 @@ const postAs=on=>`<div class="seg two"><label><input type="radio" name="anon" id
 const dropPic=()=>{if(S.pic)URL.revokeObjectURL(S.pic.url);S.pic=null};
 async function post(){
   if(busy||!S.pic)return;busy=true;const b=document.querySelector('[data-act=post]');b.disabled=true;b.textContent='Posting…';
-  try{await store.addPhoto(S.room,S.pic.anon,S.pic.blob);const id=S.room;await refresh();dropPic();open1.add(id);busy=false;openRoom(id);say('Photo posted. Thanks!')}
+  try{await store.addPhoto(S.room,S.pic.anon,S.pic.blob);const id=S.room;await refresh();dropPic();open1.add(id);shut.delete(id);busy=false;openRoom(id);say('Photo posted. Thanks!')}
   catch(e){oops('photo',e);busy=false;b.disabled=false;b.textContent='Post photo';say(why(e))}
 }
 /* finding the right place and CR */
@@ -329,7 +333,7 @@ function reports(){
     const what={spot:'place',photo:'photo',review:'rating'}[r.kind],s=spots.find(x=>x.id===r.spot),m=rooms.find(x=>x.id===r.room),k=r.kind==='spot'?'spot':r.kind==='photo'?'pic':'rev',v=revs.find(x=>x.id===r.target),p=pics.find(x=>x.id===r.target);
     return`<div class="rev"><b>${{spot:'Place',photo:'Photo',review:'Rating'}[r.kind]} at ${esc(s?.name||'a removed place')}</b><small>${esc([m&&roomName(m),r.hidden&&'hidden from everyone for now'].filter(Boolean).join(' · '))}</small>
 <p style="margin:6px 0"><b>${esc(r.reasons.map(x=>REASON[r.kind][x]||x).join(', '))}</b>, reported by ${r.people} ${r.people==1?'person':'people'}</p>
-${p?(open1.has(p.id)||pref('photos','ask')==='always'?`<div class="ph">${urls[p.id]?`<img src="${urls[p.id]}" alt="Toilet and bidet">`:`<span data-load="${esc(p.id)}">Loading…</span>`}</div>`:`<button class="reveal" data-show="${esc(p.id)}">${cam}<span>Tap to see the photo</span></button>`):''}
+${p?(seen(p.id,pref('photos','ask'))?frame(p.id,p.id):`<button class="reveal" data-show="${esc(p.id)}">${cam}<span>Tap to see the photo</span></button>`):''}
 ${v?`<div class="by" style="margin-top:8px">${who(v)}</div>${v.text?`<p>${esc(v.text)}</p>`:''}`:''}${p?`<div class="by" style="margin-top:8px">${who(p)}</div>`:''}
 <div class="acts"><button class="go" data-keep="${esc(r.target)}">${r.hidden?'Put '+what+' back':'Keep '+what}</button>${ask(k,r.target,'Delete '+what,'Yes, delete it')}${m?`<button class="quiet" data-room="${esc(m.id)}">Go to this CR</button>`:s?`<button class="quiet" data-open="${esc(s.id)}">Go to this place</button>`:''}</div><small>${r.hidden?'Putting it back':'Keeping it'} closes the report.</small></div>`}).join(''):'<p>Nothing to check right now.</p>'}`;
 }
@@ -519,7 +523,10 @@ document.addEventListener('click',e=>{
   if(D.room)return openRoom(D.room);
   if(D.rate)return rate(D.rate);
   if(D.photo)return addPhoto(D.photo);
-  if(D.show){open1.add(D.show);if(S.view==='reports'){const y=$('panel').scrollTop;draw();$('panel').scrollTop=y;return}return fresh()}
+  if(D.show||D.hide){
+    if(D.show){open1.add(D.show);shut.delete(D.show)}else{open1.delete(D.hide);shut.add(D.hide)}
+    const y=$('panel').scrollTop;draw();$('panel').scrollTop=y;return;
+  }
   if(D.pick){const has=inSpot(D.pick).length;S.id=D.pick;return has?go('pick',{draft:null}):newroom()}
   if(D.same){Object.assign(S.draft,{isNew:false,spot:D.same});S.id=D.same;return save()}
   if(D.rep){if(gate({act:'open',id:S.room||S.id}))go('report',{rep:{kind:D.rep,id:D.id}});return}
