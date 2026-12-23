@@ -9,7 +9,7 @@ const TICK=[['soap','Soap'],['tissue','Tissue'],['lock','Door locks'],['pwd','PW
 const TYPE={Men:'Men',Women:'Women','All-gender':'All-gender',PWD:'PWD','':'Not sure'};
 const REASON={gross:'Gross or inappropriate',person:'Shows a person',wrong:'Wrong place or CR',spam:'Spam or fake',other:'Something else'};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['photo','Has photo']];
-const VERSION='0.7';
+const VERSION='0.7.1';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -480,6 +480,11 @@ back:()=>go('list',{id:null,room:null}),clear:()=>{$('q').value='';go('list',{q:
     cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
     here:()=>{const c=map.getCenter().wrap();const draft={...blank,isNew:true,newRoom:true,lat:+c.lat.toFixed(6),lng:+c.lng.toFixed(6)};go(around(draft,100).length?'near':'form',{draft})}
   })[D.act]?.();
+});
+// Tap a photo to see it full screen.
+document.addEventListener('click',e=>{
+  const i=e.target.closest('.ph img'),d=$('big');
+  if(i){d.querySelector('img').src=i.src;d.showModal()}else if(d.open&&e.target.closest('#big'))d.close();
 });
 document.addEventListener('submit',e=>{e.preventDefault();({pform:saveProfile,eform:saveEdit,rform:sendReport,form:save})[e.target.id]?.()});
 document.addEventListener('input',e=>{
