@@ -2,11 +2,11 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const CITY=['Cebu City','Mandaue','Lapu-Lapu','Talisay'];
 // approximate positions, only for finding your way around
 const MARKS=[['IT Park',10.3304,123.9067],['Ayala Center',10.3178,123.905],['SM City',10.3111,123.9181],['SM Seaside',10.2813,123.8795],['Fuente Osmeña',10.3098,123.8935],['Carbon Market',10.2921,123.899],['USC Talamban',10.3528,123.913],['USC Downtown',10.2997,123.899],['Capitol',10.3169,123.8908]];
-const KIND={spray:'Spray hose',built:'Built-in bidet',tabo:'Tabo only',none:'No bidet'};
+const KIND={spray:'Bidet hose',built:'Built into toilet',tabo:'Tabo only',none:'No bidet'};
 const ACCESS={free:'Free for anyone',customer:'Customers only',paid:'Pay to use'};
 const RATE=[['pressure','Water pressure','Trickle','Power wash'],['clean','Cleanliness','Avoid','Spotless'],['cond','Bidet condition','Broken or leaking','Like new']];
 const TICK=[['soap','Soap'],['tissue','Tissue'],['lock','Door locks'],['pwd','PWD friendly']];
-const TYPE={Men:'Men',Women:'Women','All-gender':'All-gender',PWD:'PWD','':'Not sure'};
+const TYPE={Men:'Men',Women:'Women','All-gender':'Unisex, one for all',PWD:'PWD','':'Not sure'};
 const LAYOUT={private:'Private room',shared:'Shared','':'Not sure'};
 const YESNO={yes:'Yes',no:'No','':'Not sure'};
 const canUrinal=(type,layout)=>layout==='shared'&&(type==='Men'||type==='All-gender');
@@ -17,7 +17,7 @@ const REASON={photo:{gross:'Gross or inappropriate',person:'Shows a person',wron
   review:{spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.8.7';
+const VERSION='0.8.9';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -59,7 +59,7 @@ function sum(s){
   const all=inSpot(s.id).map(stat),kinds=Object.keys(KIND).filter(k=>all.some(t=>t.kind===k));
   return {all,n:all.length,kinds,kind:kinds[0],pics:all.reduce((n,t)=>n+t.pics,0),score:avg(all.map(t=>t.score).filter(x=>x!=null))};
 }
-const roomName=m=>[m.place,m.type&&(m.type==='All-gender'?'All-gender CR':m.type+'’s CR').replace('PWD’s','PWD')].filter(Boolean).join(' · ')||'CR';
+const roomName=m=>[m.place,m.type&&(m.type==='All-gender'?'Unisex CR':m.type+'’s CR').replace('PWD’s','PWD')].filter(Boolean).join(' · ')||'CR';
 const newId=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 // Settings stay on this device.
 const pref=(k,d)=>{try{return localStorage.getItem('bidet-'+k)||d}catch{return d}};
@@ -102,7 +102,7 @@ const still=matchMedia('(prefers-reduced-motion:reduce)');
 const pop=(el,delay=0,big=1.08)=>{if(el&&!still.matches)el.animate?.([{scale:1},{scale:.88,offset:.28},{scale:big,offset:.62},{scale:.98,offset:.82},{scale:1}],{duration:340,delay,easing:'ease-out'})};
 // Buttons are often redrawn by the tap itself, so pop the new copy of the same button.
 document.addEventListener('click',e=>{
-  const b=e.target.closest('button,.acts a');if(!b||b.id==='grip')return;
+  const b=e.target.closest('button,.acts a');if(!b||b.id==='grip')return;last=b;
   const d=Object.entries(b.dataset)[0],key=b.id?'#'+b.id:d&&`[data-${d[0]}="${CSS.escape(d[1])}"]`,vouched=b.dataset.vouch&&b.getAttribute('aria-pressed')==='false';
   requestAnimationFrame(()=>{const x=b.isConnected?b:key&&document.querySelector(key);pop(x);if(x&&vouched&&x.getAttribute('aria-pressed')==='true')splash(x)});
 },true);
@@ -373,7 +373,7 @@ function edit(){
 <div class="acts" style="margin:0"><button class="go" id="esave">Save</button><button type="button" data-act="undo">Cancel</button></div></form>`;
 }
 const whereIn=(p,place,type)=>`<label class="f">Where is the CR? (optional)<input type="text" id="${p}place" maxlength="140" value="${esc(place)}" placeholder="3rd floor, beside the food court"></label>
-<fieldset><legend>Which CR?</legend><div class="seg two">${Object.entries(TYPE).map(([v,n])=>`<label><input type="radio" name="${p}type" id="${p}type-${v||'none'}" value="${v}"${type===v?' checked':''}>${n}</label>`).join('')}</div></fieldset>`;
+<fieldset><legend>Which CR did you use?</legend><div class="seg two">${Object.entries(TYPE).map(([v,n])=>`<label><input type="radio" name="${p}type" id="${p}type-${v||'none'}" value="${v}"${type===v?' checked':''}>${n}</label>`).join('')}</div><div class="ends"><span>Men’s and women’s are separate? Pick only the one you used. The other can be added as its own CR.</span></div></fieldset>`;
 const radios=(name,o,on)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${name}" id="${name}-${v||'none'}" value="${v}"${on===v?' checked':''}>${n}</label>`).join('');
 const layoutIn=(p,type,layout,urinals,known)=>`${known?'':`<fieldset><legend>Private or shared? (optional)</legend><div class="seg">${radios(p+'layout',{...LAYOUT,private:'Private'},layout)}</div><div class="ends"><span>Private is one person at a time. Shared has several cubicles.</span></div></fieldset>`}
 <fieldset id="ubox"${canUrinal(type,layout)?'':' hidden'}><legend>Are there urinals? (optional)</legend><div class="seg">${radios(p+'urinals',YESNO,urinals)}</div></fieldset>`;
@@ -424,7 +424,7 @@ function form(){
 ${d.isNew?`<label class="f">Name of the place<input type="text" id="name" maxlength="80" value="${esc(d.name)}" placeholder="Mall, café or building"></label>`:''}
 ${d.newRoom?whereIn('',d.place,d.type):`<p class="card">${esc([roomName(m),...labels(m)].join(' · '))}</p>`}
 ${d.newRoom||!m?.layout?layoutIn('',d.newRoom?d.type:m?.type,d.layout,d.urinals):canUrinal(m.type,m.layout)&&m.urinals==null?layoutIn('',m.type,m.layout,d.urinals,true):''}
-<fieldset><legend>What do you wash with?</legend><div class="seg two">${opt('kind',KIND)}</div></fieldset>
+<fieldset><legend>What do you wash with?</legend><div class="seg two">${opt('kind',KIND)}</div><div class="ends"><span>A bidet hose hangs beside the toilet and you hold the sprayer. Built in means it sprays from the seat or bowl.</span></div></fieldset>
 ${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(d.kind)?' hidden':''}><legend>${n}</legend><div class="seg drops">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="${k}" id="${k}-${i}" value="${i}"${d[k]===i?' checked':''}>${DROP}<span>${i}</span></label>`).join('')}</div><div class="ends"><span>${lo}</span><span>${hi}</span></div></fieldset>`).join('')}
 <fieldset><legend>What else is there?</legend><div class="tick">${TICK.map(([k,n])=>`<label><input type="checkbox" id="${k}"${d[k]?' checked':''}>${n}</label>`).join('')}</div></fieldset>
 <label class="f">Who can use it?<select id="access">${Object.entries(ACCESS).map(([v,n])=>`<option value="${v}"${d.access===v?' selected':''}>${n}</option>`).join('')}</select></label>
@@ -437,8 +437,10 @@ function draw(){
   const v=S.view;document.body.dataset.view=v;document.body.classList.toggle('placing',v==='place');document.body.classList.toggle('rating',!['list','detail','room','place'].includes(v));
   $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;$('me').innerHTML=user?.username?face(user.avatar,user.username,34)+(reps.length?'<i class="dot"></i>':''):'Sign in';$('me').className=user?.username?'pic':'';$('me').setAttribute('aria-label',user?.username?'Your account':'Sign in');$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';
   chips();$('body').innerHTML=(v==='list'?nag():'')+{list,detail,room,place,near,pick,same,form,person,photo,report,reports,edit,merge,settings,signin,account}[v]()+(v==='list'?`<div class="foot"><small>Version ${VERSION}</small><button data-act="settings">Settings</button><button data-act="debug">Copy debug info</button><a href="privacy.html">Privacy</a></div>`:'');drawPins();
-  // Keep the way back in view while the page scrolls.
-  const up=$('body').firstElementChild;if(up?.matches('button')&&/^Back/.test(up.textContent)){const bar=document.createElement('div');bar.className='stay';up.before(bar);bar.append(up)}
+  // The way back sits beside the handle, outside the part that scrolls.
+  const old=$('body').firstElementChild,up=$('up'),has=old?.matches('button')&&/^Back/.test(old.textContent);
+  for(const x of Object.keys(up.dataset))delete up.dataset[x];
+  up.hidden=!has;if(has){Object.assign(up.dataset,old.dataset);up.setAttribute('aria-label',old.textContent);old.remove()}
   document.querySelectorAll('[data-load]').forEach(x=>eye.observe(x));spotName();
 }
 const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,...o,view:v};say('');draw();$('panel').scrollTop=0;enter()};
@@ -472,7 +474,7 @@ const addPhoto=id=>{if(gate({act:'open',id}))go('photo',{id:rooms.find(m=>m.id==
 const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,access:'free',fee:'',text:'',anon:false};
 function why(e){
   const m=String(e?.message||e);
-  if(/fetch|network|load failed/i.test(m))return'That didn’t save. Check your internet and try again.';
+  if(/fetch|network|load failed|timed? ?out|abort/i.test(m))return'That didn’t save. Check your internet and try again.';
   if(/SIGN_IN|JWT|NO_USERNAME/.test(m))return'You’ve been signed out. Open the site in a new tab, sign in, then come back and save.';
   if(/USERNAME_TAKEN/.test(m))return'That username is taken. Try another one.';
   if(/TOO_MANY/.test(m))return'You’ve added a lot today. Try again tomorrow.';
@@ -490,7 +492,7 @@ async function save(){
   const fee=String(d.fee??'').trim();
   if(d.access==='paid'&&fee&&!(/^\d+$/.test(fee)&&+fee<=999)){say('The fee must be a whole number from 0 to 999 pesos.');return}
   if(d.isNew&&!d.differs&&twins(d).length)return go('same');
-  busy=true;let b=$('save');if(b){b.disabled=true;b.textContent='Saving…'}
+  busy=true;let b=$('save');if(b){b.disabled=true;b.classList.add('wait');b.textContent='Saving'}
   // Keep the same ids if a save has to be tried again.
   if(d.isNew)d.spot=d.newSpot??=newId();
   if(d.newRoom)d.room??=newId();
@@ -505,10 +507,10 @@ async function save(){
     S.draft=null;S.q='';$('q').value='';S.fil=[];busy=false;openRoom(id);splash();
     map.invalidateSize();const s=spots.find(x=>x.id===S.id);if(s)map.setView([s.lat,s.lng],14);
     if(!pics.some(p=>p.room===id&&p.mine)){const back=S.id;go('photo',{id:back,room:id,after:true})}
-  }catch(e){oops('save',e);busy=false;if(S.view!=='form')go('form');b=$('save');b.disabled=false;b.textContent='Save rating';say(why(e)+' Your answers are still here.')}
+  }catch(e){oops('save',e);busy=false;if(S.view!=='form')go('form');b=$('save');b.disabled=false;b.classList.remove('wait');b.textContent='Save rating';say(why(e)+' Your answers are still here.')}
 }
 async function del(kind,id){
-  if(busy)return;busy=true;
+  if(busy)return say('Still working on the last thing. One moment.');busy=true;const stop=working();
   try{
     // Remove the photo files first. Once the entry is gone, nobody has permission to.
     const gone=pics.filter(p=>kind==='pic'?p.id===id:kind==='room'?p.room===id:kind==='spot'?inSpot(id).some(m=>m.id===p.room):kind==='me'&&p.mine);
@@ -518,11 +520,19 @@ async function del(kind,id){
       const from=S.view;await store.drop(kind,id);await refresh();
       if(from==='reports')go('reports');else if(kind==='spot')go('list',{id:null});else if(kind==='room')open(S.id);else go(from);
     }
-  }catch(e){oops('delete',e);S.sure=null;draw();say(why(e).replace('That didn’t save','That didn’t work'))}
+    stop();
+  }catch(e){stop();oops('delete',e);S.sure=null;draw();say(why(e).replace('That didn’t save','That didn’t work'))}
   busy=false;
 }
+// Shows that something is happening on the button that was tapped, and says so if the internet is slow.
+let last=null;
+function working(){
+  const b=last,html=b?.innerHTML,t=setTimeout(()=>say('Your internet seems slow. Still working on it, so keep this page open.'),5000);
+  if(b?.isConnected&&b.matches('button')){b.disabled=true;b.classList.add('wait');b.textContent=/save/i.test(b.textContent)?'Saving':/delete/i.test(b.textContent)?'Deleting':/send/i.test(b.textContent)?'Sending':'One moment'}
+  return()=>{clearTimeout(t);if(b?.isConnected&&b.classList.contains('wait')){b.disabled=false;b.classList.remove('wait');b.innerHTML=html}};
+}
 async function act(fn,done,fail){
-  if(busy)return;busy=true;try{await fn();await refresh();busy=false;done()}catch(e){oops(fail,e);busy=false;say(why(e).replace('That didn’t save','That didn’t work'))}
+  if(busy)return say('Still working on the last thing. One moment.');busy=true;const stop=working();try{await fn();await refresh();stop();busy=false;done()}catch(e){stop();oops(fail,e);busy=false;say(why(e).replace('That didn’t save','That didn’t work'))}
 }
 const saveEdit=()=>{
   const e=S.ed;if(e.kind==='spot'&&!e.name.trim())return say('The place needs a name.');
@@ -535,9 +545,9 @@ const sendReport=()=>{
 async function saveProfile(){
   const p=S.prof,n=p.username.trim();if(busy)return;
   if(!/^[A-Za-z0-9_]{3,20}$/.test(n)){say('Use 3 to 20 letters, numbers or underscores, with no spaces.');return}
-  busy=true;$('psave').disabled=true;const first=!user?.username;
-  try{await store.saveProfile(n,p.avatar);user=await store.me();await refresh();busy=false;first?resume():(go('list',{id:null}),say('Saved.'))}
-  catch(e){oops('profile',e);busy=false;$('psave').disabled=false;say(why(e))}
+  busy=true;const stop=working(),first=!user?.username;
+  try{await store.saveProfile(n,p.avatar);user=await store.me();await refresh();stop();busy=false;first?resume():(go('list',{id:null}),say('Saved.'))}
+  catch(e){stop();oops('profile',e);busy=false;say(why(e))}
 }
 /* backups: a plain zip with the data and every photo */
 let kept=null;

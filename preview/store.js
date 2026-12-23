@@ -1,7 +1,11 @@
 // Everything that talks to Supabase. app.js only uses the functions returned here.
 const store = (() => {
   if (!CONFIG.supabaseUrl || !CONFIG.supabaseKey) throw new Error('config.js is missing the Supabase settings');
-  const sb = supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, { auth: { flowType: 'pkce' } });
+  const sb = supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {
+    auth: { flowType: 'pkce' },
+    // Give up after a while, so a dead connection shows a message and doesn't hang forever.
+    global: { fetch: (url, o = {}) => fetch(url, { ...o, signal: o.signal ?? AbortSignal.timeout?.(60000) }) },
+  });
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   const call = async (fn, args) => ok(await sb.rpc(fn, args));
   let loaded = null;
