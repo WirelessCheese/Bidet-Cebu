@@ -17,7 +17,7 @@ const REASON={photo:{gross:'Gross or inappropriate',person:'Shows a person',wron
   review:{spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.8.2';
+const VERSION='0.8.3';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -97,10 +97,28 @@ setSheet('half');
   g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
   g.addEventListener('click',()=>{if(moved){moved=false;return}setSheet(sheet==='half'?'full':'half')});
 }
-// A little splash when a rating is saved.
-function splash(){
-  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
-  const w=document.createElement('div');w.className='splash';w.setAttribute('aria-hidden','true');
+/* motion: everything here answers a tap, and is off if the phone asks for less motion */
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+const pop=(el,delay=0,big=1.08)=>{if(el&&!still.matches)el.animate?.([{scale:1},{scale:.88,offset:.28},{scale:big,offset:.62},{scale:.98,offset:.82},{scale:1}],{duration:340,delay,easing:'ease-out'})};
+// Buttons are often redrawn by the tap itself, so pop the new copy of the same button.
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button,.acts a');if(!b||b.id==='grip')return;
+  const d=Object.entries(b.dataset)[0],key=b.id?'#'+b.id:d&&`[data-${d[0]}="${CSS.escape(d[1])}"]`,vouched=b.dataset.vouch&&b.getAttribute('aria-pressed')==='false';
+  requestAnimationFrame(()=>{const x=b.isConnected?b:key&&document.querySelector(key);pop(x);if(x&&vouched&&x.getAttribute('aria-pressed')==='true')splash(x)});
+},true);
+document.addEventListener('change',e=>{
+  const l=e.target.closest('.seg label,.tick label,.pick label');if(!l)return;
+  const all=l.closest('.drops')?[...l.parentElement.children]:null;
+  if(all)all.slice(0,all.indexOf(l)+1).forEach((x,i)=>pop(x.querySelector('svg'),i*45,1.2));else pop(l);
+});
+// Safari only shows the pressed look if something listens for touches.
+document.addEventListener('touchstart',()=>{},{passive:true});
+let entering;
+function enter(){const b=$('body');b.classList.remove('in');void b.offsetWidth;b.classList.add('in');clearTimeout(entering);entering=setTimeout(()=>b.classList.remove('in'),900)}
+// A little splash when a rating is saved, or a smaller one around a button.
+function splash(at){
+  if(still.matches)return;
+  const w=document.createElement('div');w.className='splash';if(at){const q=at.getBoundingClientRect();w.style.cssText=`inset:auto;left:${q.left+q.width/2}px;top:${q.top+q.height/2}px;zoom:1;--k:.45`}w.setAttribute('aria-hidden','true');
   w.innerHTML=Array.from({length:16},(_,i)=>`<i style="--x:${Math.round(Math.cos(i/16*6.283)*(90+i%3*50))}px;--y:${Math.round(Math.sin(i/16*6.283)*(90+i%4*40))}px;--s:${14+i%4*6}px"></i>`).join('');
   document.body.append(w);setTimeout(()=>w.remove(),1000);
 }
@@ -113,11 +131,14 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribu
 const pins=L.layerGroup().addTo(map),dot=L.layerGroup().addTo(map);
 const spotName=()=>{if(S.view!=='place')return;const c=map.getCenter();const a=area(c.lat,c.lng);$('where').textContent=a;$('where').hidden=!a};
 map.on('move',spotName);
+// The pin lifts while you move the map and lands when you stop.
+map.on('movestart',()=>$('aim').classList.add('up'));map.on('moveend',()=>$('aim').classList.remove('up'));
+const landed=new Map();
 new ResizeObserver(()=>map.invalidateSize()).observe($('mapbox'));
 function drawPins(){
   pins.clearLayers();if(S.view==='place')return;
-  for(const s of shown()){const t=sum(s),big=s.id===S.id&&S.view!=='list',w=big?48:36,h=w*1.3;
-    L.marker([s.lat,s.lng],{title:s.name,alt:s.name,zIndexOffset:big?1000:0,icon:L.divIcon({className:'pin',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg width="${w}" height="${h}" viewBox="0 0 40 52"><path d="M20 1C28 12 38 21 38 32a18 18 0 0 1-36 0C2 21 12 12 20 1z" fill="${col(t)}" stroke="#fff" stroke-width="2.5"/><path d="M9 31c0-5 3-10 6-13" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><text x="21" y="39">${t.kind==='none'?'×':num(t.score)}</text></svg>`})}).on('click',()=>open(s.id)).addTo(pins)}
+  for(const s of shown()){const t=sum(s),big=s.id===S.id&&S.view!=='list',w=big?48:36,h=w*1.3,fall=landed.get(s.id)!==big;landed.set(s.id,big);
+    L.marker([s.lat,s.lng],{title:s.name,alt:s.name,zIndexOffset:big?1000:0,icon:L.divIcon({className:'pin',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg${fall?' class="fall"':''} width="${w}" height="${h}" viewBox="0 0 40 52"><path d="M20 1C28 12 38 21 38 32a18 18 0 0 1-36 0C2 21 12 12 20 1z" fill="${col(t)}" stroke="#fff" stroke-width="2.5"/><path d="M9 31c0-5 3-10 6-13" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><text x="21" y="39">${t.kind==='none'?'×':num(t.score)}</text></svg>`})}).on('click',()=>open(s.id)).addTo(pins)}
 }
 /* GPS */
 function locate(){
@@ -380,7 +401,7 @@ function draw(){
   chips();$('body').innerHTML={list,detail,room,place,near,pick,same,form,person,photo,report,reports,edit,merge,settings,signin,account}[v]()+(v==='list'?`<div class="foot"><small>Version ${VERSION}</small><button data-act="settings">Settings</button><button data-act="debug">Copy debug info</button><a href="privacy.html">Privacy</a></div>`:'');drawPins();
   document.querySelectorAll('[data-load]').forEach(x=>eye.observe(x));spotName();
 }
-const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,...o,view:v};say('');draw();$('panel').scrollTop=0};
+const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,...o,view:v};say('');draw();$('panel').scrollTop=0;enter()};
 function open(id){if(sheet==='peek')setSheet('half');const s=spots.find(x=>x.id===id);go('detail',{id,room:null});if(s)map.setView([s.lat,s.lng],Math.max(map.getZoom(),14))}
 // A place with a single CR shows it on the place's own page.
 function openRoom(id){const m=rooms.find(x=>x.id===id);if(!m)return go('list',{id:null});open(m.spot);if(inSpot(m.spot).length>1)go('room',{room:id})}
@@ -564,7 +585,7 @@ async function refresh(){
   try{
     const d=await store.load(user);
     if(d)({spots,rooms,reviews:revs,photos:pics,reports:reps}=d);
-    const old=d?.offline;ready=true;if(d)fresh();if(old)say('You seem to be offline. Showing what was saved on this device.');
+    const old=d?.offline;const first=!ready;ready=true;if(d)fresh();if(first&&S.view==='list')enter();if(old)say('You seem to be offline. Showing what was saved on this device.');
   }catch(e){oops('load',e);ready=true;fresh();say('Saved bidets couldn’t be loaded. Check your internet and reload.')}
 }
 theme();
