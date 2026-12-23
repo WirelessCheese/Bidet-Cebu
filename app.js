@@ -9,7 +9,7 @@ const TICK=[['soap','Soap'],['tissue','Tissue'],['lock','Door locks'],['pwd','PW
 const TYPE={Men:'Men',Women:'Women','All-gender':'All-gender',PWD:'PWD','':'Not sure'};
 const REASON={gross:'Gross or inappropriate',person:'Shows a person',wrong:'Wrong place or CR',spam:'Spam or fake',other:'Something else'};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['photo','Has photo']];
-const VERSION='0.6';
+const VERSION='0.7';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -33,14 +33,14 @@ const NICK=['Tabo','Bidet','Drip','Splash','Flusher','Faucet','Plunger','Bubble'
 const nick=id=>'Anonymous '+NICK[parseInt(String(id).slice(0,8),16)%NICK.length];
 function who(r){
   if(r.anon)return`${face('drop-'+parseInt(String(r.id).slice(9,13),16)%6)}<b>${nick(r.id)}</b>${r.mine?'<small>you</small>':user?.admin&&r.author?`<small>${esc(r.author)}, only admins see this</small>`:''}`;
-  return`${face(r.avatar,r.author)}<b>${esc(r.author||'Early tester')}</b>${tag(r.badge)}${r.mine?'<small>you</small>':''}`;
+  return`${face(r.avatar,r.author)}${r.author?`<button class="name" data-user="${esc(r.author)}">${esc(r.author)}</button>`:'<b>Early tester</b>'}${tag(r.badge)}${r.mine?'<small>you</small>':''}`;
 }
-const tag=b=>b==='admin'?'<span class="tag">Admin</span>':'';
+const tag=b=>b==='admin'?'<span class="tag">Admin</span>':b==='trusted'?'<span class="tag trust">Trusted</span>':'';
 const hosed=k=>k==='spray'||k==='built';
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 // Scores for one CR.
 function stat(m){
-  const r=revs.filter(x=>x.room===m.id).sort((a,b)=>b.at-a.at),last=r[0]||{};
+  const r=m.r||revs.filter(x=>x.room===m.id).sort((a,b)=>b.at-a.at),last=r[0]||{};
   const f=k=>avg(r.map(x=>x[k]).filter(Number.isFinite));
   return {r,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),pics:pics.filter(p=>p.room===m.id).length,
     score:avg(r.map(x=>avg(RATE.map(k=>x[k[0]]).filter(Number.isFinite))).filter(Number.isFinite))};
@@ -61,20 +61,22 @@ const col=t=>t.score==null||t.kind==='none'?'#5f6f75':t.score>=4?'#00687a':t.sco
 const num=n=>n==null?'–':n.toFixed(1);
 const inside=(x,y,p)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[d,e]=p[j];if((b>y)!==(e>y)&&x<(d-a)*(y-b)/(e-b)+a)c=!c}return c};
 const area=(lat,lng)=>{const g=geo.find(g=>g[2].some(p=>inside(lng,lat,p)));return g?g[1]+', '+CITY[g[0]]:''};
-const inCebu=(a,o)=>a>=9.4&&a<=11.4&&o>=123.2&&o<=124.2;
+const onMap=(a,o)=>Math.abs(a)<=85&&Math.abs(o)<=180;
+// Metro Cebu shows the barangay. Everywhere else uses the area saved with the place.
+const areaOf=s=>area(s.lat,s.lng)||s.area||'';
 const meters=(a,o)=>me?L.latLng(a,o).distanceTo([me.lat,me.lng]):null;
-const far=m=>m==null?'':m<950?Math.max(10,Math.round(m/10)*10)+' m away':(m/1000).toFixed(1)+' km away';
+const far=m=>m==null?'':m<950?Math.max(10,Math.round(m/10)*10)+' m away':(m/1000).toFixed(m<1e5?1:0)+' km away';
 const oops=(where,e)=>{errors.push(new Date().toLocaleTimeString()+' '+where+': '+(e?.message||e));errors=errors.slice(-8);console.error(where,e)};
 addEventListener('error',e=>oops('page',e.message));addEventListener('unhandledrejection',e=>oops('page',e.reason));
 const say=t=>{$('msg').textContent=t||'';$('msg').hidden=!t;if(t)$('panel').scrollTop=0};
 
 /* map */
 const HOME=[10.313,123.902];
-const map=L.map('map',{zoomControl:false,minZoom:8,maxZoom:19}).setView(HOME,14);
+const map=L.map('map',{zoomControl:false,minZoom:3,maxZoom:19,worldCopyJump:true}).setView(HOME,14);
 L.control.zoom({position:'bottomright'}).addTo(map);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
 const pins=L.layerGroup().addTo(map),dot=L.layerGroup().addTo(map);
-const spotName=()=>{if(S.view!=='place')return;const c=map.getCenter();$('where').textContent=area(c.lat,c.lng)||(inCebu(c.lat,c.lng)?'Outside Metro Cebu':'Outside Cebu')};
+const spotName=()=>{if(S.view!=='place')return;const c=map.getCenter();const a=area(c.lat,c.lng);$('where').textContent=a;$('where').hidden=!a};
 map.on('move',spotName);
 new ResizeObserver(()=>map.invalidateSize()).observe($('mapbox'));
 function drawPins(){
@@ -120,7 +122,7 @@ function shown(){
   const q=S.q.trim().toLowerCase(),f=S.fil;
   // One CR has to match every filter, not a mix of different CRs.
   const ok=t=>(!f.includes('bidet')||hosed(t.kind))&&(!f.includes('strong')||t.pressure>=4)&&(!f.includes('clean')||t.clean>=4)&&(!f.includes('free')||t.access==='free')&&(!f.includes('photo')||t.pics);
-  return spots.map(s=>[s,sum(s)]).filter(([s,t])=>(!q||(s.name+' '+area(s.lat,s.lng)).toLowerCase().includes(q))&&(!f.length||t.all.some(ok)))
+  return spots.map(s=>[s,sum(s)]).filter(([s,t])=>(!q||(s.name+' '+areaOf(s)).toLowerCase().includes(q))&&(!f.length||t.all.some(ok)))
     .sort(([a,x],[b,y])=>S.near&&me?meters(a.lat,a.lng)-meters(b.lat,b.lng):(y.score??-1)-(x.score??-1)).map(x=>x[0]);
 }
 const chips=()=>{$('chips').innerHTML=`<button data-act="nearest" aria-pressed="${S.near}">Nearest</button>`+FIL.map(([k,n])=>`<button data-fil="${k}" aria-pressed="${S.fil.includes(k)}">${n}</button>`).join('')};
@@ -130,17 +132,26 @@ function list(){
   if(!ready)return'<p><small>Loading bidets…</small></p>';
   if(!spots.length)return`<div class="empty"><h2>No bidets marked yet</h2><p>Be the first. Pick a CR you know, drop a pin on it, then rate the water pressure and how clean it is.</p><button class="go" data-act="add">Mark the first one</button></div>`;
   if(!a.length)return`<div class="empty"><h2>Nothing matches</h2><p>Try a different search or turn off a filter.</p><button data-act="clear">Clear filters</button></div>`;
-  return a.map(s=>{const t=sum(s);return`<button class="row" data-open="${esc(s.id)}"><span class="sc" style="background:${col(t)}">${t.kind==='none'?'×':num(t.score)}</span><span class="grow"><b>${esc(s.name)}</b><small>${esc([far(meters(s.lat,s.lng)),t.n>1?t.n+' CRs':KIND[t.kind],area(s.lat,s.lng)].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`}).join('');
+  return a.map(s=>{const t=sum(s);return`<button class="row" data-open="${esc(s.id)}"><span class="sc" style="background:${col(t)}">${t.kind==='none'?'×':num(t.score)}</span><span class="grow"><b>${esc(s.name)}</b><small>${esc([far(meters(s.lat,s.lng)),t.n>1?t.n+' CRs':KIND[t.kind],areaOf(s)].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`}).join('');
 }
 const badge=t=>`<span class="sc" style="background:${col(t)}">${t.kind==='none'?'×':num(t.score)}</span>`;
 const roomRow=(m,act)=>{const t=stat(m);return`<button class="row" ${act}="${esc(m.id)}">${badge(t)}<span class="grow"><b>${esc(roomName(m))}</b><small>${esc([KIND[t.kind],t.r.length+(t.r.length===1?' rating':' ratings')].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`};
+// Looks up the area's name once, when a place outside Metro Cebu is added.
+async function lookUp(lat,lng){
+  if(area(lat,lng))return'';
+  try{
+    const a=(await(await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=en&lat=${lat}&lon=${lng}`,{signal:AbortSignal.timeout?.(4000)})).json()).address||{};
+    const near=a.suburb||a.city_district||a.village||a.neighbourhood,city=a.city||a.town||a.municipality||a.county||a.state;
+    return[...new Set([near,city,a.country_code==='ph'?'':a.country])].filter(Boolean).join(', ').slice(0,120);
+  }catch(e){oops('area',e);return''}
+}
 const day=t=>new Date(t).toLocaleDateString('en-PH',{month:'short',day:'numeric',year:'numeric'});
 const canDrop=(x,posts)=>user?.admin||(x.mine&&posts.every(p=>p.mine));
 function detail(){
   const s=spots.find(x=>x.id===S.id);if(!s)return'<p>This place was removed.</p><button data-act="back">Back to the list</button>';
   const t=sum(s),rs=inSpot(s.id).sort((a,b)=>(stat(b).score??-1)-(stat(a).score??-1)),posts=[...rs,...rs.flatMap(m=>[...revs,...pics].filter(p=>p.room===m.id))];
   return`<button data-act="back">Back to the list</button>
-<div class="head">${badge(t)}<div><h2>${esc(s.name)}</h2><small>${esc([area(s.lat,s.lng),far(meters(s.lat,s.lng))].filter(Boolean).join(' · '))}</small></div></div>
+<div class="head">${badge(t)}<div><h2>${esc(s.name)}</h2><small>${esc([areaOf(s),far(meters(s.lat,s.lng))].filter(Boolean).join(' · '))}</small></div></div>
 <div class="acts"><a href="https://www.google.com/maps/dir/?api=1&destination=${+s.lat},${+s.lng}" target="_blank" rel="noopener">Directions</a></div>
 ${rs.length===1?roomBody(rs[0]):rs.length?`<h3>${rs.length} CRs here</h3>${rs.map(m=>roomRow(m,'data-room')).join('')}`:'<p>No CRs listed here yet.</p>'}
 <div class="acts"><button data-act="newroom">Add another CR here</button>${s.mine||user?.admin?`<button data-edit="spot" data-id="${esc(s.id)}">Edit name</button>`:''}${user?.admin&&spots.length>1?'<button data-merge="spot">Merge with another place</button>':''}${s.mine?'':`<button data-rep="spot" data-id="${esc(s.id)}">Report place</button>`}
@@ -151,6 +162,27 @@ function room(){
   if(!s)return'<p>This CR was removed.</p><button data-act="back">Back to the list</button>';
   return`<button data-open="${esc(s.id)}">Back to ${esc(s.name)}</button><div class="head">${badge(stat(m))}<div><h2>${esc(roomName(m))}</h2><small>${esc(s.name)}</small></div></div>${roomBody(m,true)}`;
 }
+const vouchBtn=r=>r.mine?(r.vouches?`<small class="vn">${r.vouches} ${r.vouches==1?'person vouches':'people vouch'} for this</small>`:''):`<button class="vouch" data-vouch="${esc(r.id)}" aria-pressed="${!!r.vouched}">${r.vouched?'Vouched':'Vouch'}${r.vouches?' · '+r.vouches:''}</button>`;
+async function vouch(id){
+  const r=revs.find(x=>x.id===id);if(!r||busy)return;if(!gate({act:'open',id:r.room}))return;
+  const on=!r.vouched;busy=true;r.vouched=on;r.vouches=+r.vouches+(on?1:-1);fresh();
+  try{await store.vouch(id,on)}catch(e){r.vouched=!on;r.vouches+=on?-1:1;fresh();oops('vouch',e);say(why(e).replace('That didn’t save','That didn’t work'))}
+  busy=false;
+}
+/* profiles */
+async function openUser(name){
+  try{await refresh();const p=await store.profile(name);if(!p)return say('That profile isn’t there anymore.');go('person',{person:p})}
+  catch(e){oops('profile',e);say('That profile couldn’t be loaded. Check your internet and try again.')}
+}
+function person(){
+  const p=S.person,mine=p.mine,list=revs.filter(r=>mine?r.mine:!r.anon&&r.author===p.username).sort((a,b)=>b.at-a.at),named=list.filter(r=>!r.anon).length;
+  const step=(n,of,t)=>`<div class="bar"><span>${t}</span><i style="--w:${Math.min(100,n/of*100)}%"></i><b>${n}/${of}</b></div>`;
+  return`<button data-act="undo">Back</button><div class="head" style="margin-top:12px">${face(p.avatar,p.username,64)}<div><h2>${esc(p.username)}</h2>${tag(p.badge)}<small style="display:block">Joined ${new Date(p.joined).toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</small></div></div>
+<p>${named} ${named===1?'rating':'ratings'} · ${p.vouches} ${p.vouches==1?'vouch':'vouches'}</p>
+${(mine||user?.admin)&&!p.badge?`<div class="card"><b>${mine?'Your way':'Progress'} to Trusted</b>${step(p.people,5,'People')}${step(p.ratings,3,'Ratings')}${step(p.places,3,'Places')}<small>Counts vouches on named ratings, from people who joined at least a week ago and have rated a CR themselves.</small></div>`:''}
+${user?.admin&&p.badge!=='admin'?`<div class="card" style="margin-top:12px"><b>Admin</b><p style="margin:4px 0">${p.trust===true?'You made this person Trusted.':p.trust===false?'You blocked this person from being Trusted.':'Trusted is decided by vouches.'}</p><div class="acts" style="margin:8px 0 0">${p.trust===true?'':'<button data-trust="yes">Make Trusted</button>'}${p.trust===false?'':'<button data-trust="no">Never Trusted</button>'}${p.trust==null?'':'<button data-trust="auto">Let vouches decide</button>'}</div></div>`:''}
+<h3>Ratings</h3>${list.length?list.map(r=>{const m=rooms.find(x=>x.id===r.room),s=spots.find(x=>x.id===m?.spot);return s?`<button class="row" data-room="${esc(m.id)}">${badge(stat({id:null,r:[r]}))}<span class="grow"><b>${esc(s.name)}</b><small>${esc([roomName(m),day(r.at),r.vouches?r.vouches+(r.vouches==1?' vouch':' vouches'):'',r.anon&&'anonymous, only you see it here'].filter(Boolean).join(' · '))}</small>${r.text?`<span class="q">${esc(r.text)}</span>`:''}</span></button>`:''}).join(''):'<p>No ratings yet.</p>'}`;
+}
 function roomBody(m,titled){
   const t=stat(m),mine=t.r.find(x=>x.mine),id=esc(m.id),others=[...revs,...pics].filter(p=>p.room===m.id);
   const fact=[KIND[t.kind],ACCESS[t.access]&&ACCESS[t.access]+(t.access==='paid'&&t.fee?' (₱'+t.fee+')':'')].filter(Boolean).join(' · ');
@@ -158,8 +190,8 @@ function roomBody(m,titled){
 ${RATE.map(([k,n])=>t[k]==null?'':`<div class="bar"><span>${n}</span><i style="--w:${t[k]*20}%"></i><b>${num(t[k])}</b></div>`).join('')}
 <div class="acts"><button class="go" data-rate="${id}">${mine?'Edit my rating':'Rate this CR'}</button><button data-photo="${id}">Add a photo</button></div>
 ${strip(m)}
-<h3>${t.r.length} ${t.r.length===1?'rating':'ratings'}</h3>
-${t.r.map(r=>`<div class="rev"><div class="by">${who(r)}</div><small>${day(r.at)}</small>${r.text?`<p>${esc(r.text)}</p>`:''}<small>${esc([...RATE.filter(k=>Number.isFinite(r[k[0]])).map(k=>k[1]+' '+r[k[0]]),...TICK.filter(k=>r[k[0]]).map(k=>k[1])].join(' · '))}</small>${r.mine||user?.admin?ask('rev',r.id,'Delete rating','Yes, delete this rating'):''}${r.mine?'':`<button class="quiet" data-rep="review" data-id="${esc(r.id)}">Report</button>`}</div>`).join('')}
+<h3>${t.r.length} ${t.r.length===1?'rating':'ratings'}</h3>${t.r.some(r=>!r.mine)?'<small>Been here too? Vouch for ratings that are accurate.</small>':''}
+${t.r.map(r=>`<div class="rev"><div class="by">${who(r)}</div><small>${day(r.at)}</small>${r.text?`<p>${esc(r.text)}</p>`:''}<small>${esc([...RATE.filter(k=>Number.isFinite(r[k[0]])).map(k=>k[1]+' '+r[k[0]]),...TICK.filter(k=>r[k[0]]).map(k=>k[1])].join(' · '))}</small>${vouchBtn(r)}${r.mine||user?.admin?ask('rev',r.id,'Delete rating','Yes, delete this rating'):''}${r.mine?'':`<button class="quiet" data-rep="review" data-id="${esc(r.id)}">Report</button>`}</div>`).join('')}
 <div class="acts">${m.mine||user?.admin?`<button data-edit="room" data-id="${id}">Edit CR details</button>`:''}${user?.admin&&inSpot(m.spot).length>1?`<button data-merge="room" data-id="${id}">Merge with another CR</button>`:''}${titled&&canDrop(m,others)?ask('room',m.id,'Delete this CR','Yes, delete this CR'):''}</div>`;
 }
 /* photos */
@@ -178,16 +210,28 @@ const eye=new IntersectionObserver(es=>es.forEach(async e=>{
   catch(x){oops('photo',x);el.textContent='This photo couldn’t be loaded.'}
 }),{rootMargin:'200px'});
 // Shrinks the photo. Redrawing it also drops the location and camera details phones add.
+// Safari can't make WebP by itself, so it borrows a converter the first time a photo is added.
+let maker;
+async function toWebp(c,q){
+  const b=await new Promise(r=>c.toBlob(r,'image/webp',q/100));if(b?.type==='image/webp')return b;
+  try{
+    maker??=import('./webp.js?v=0.7').then(m=>m.default({noInitialRun:true,locateFile:()=>new URL('webp.wasm?v=0.7',document.baseURI).href}));
+    const d=c.getContext('2d').getImageData(0,0,c.width,c.height),o={quality:q,target_size:0,target_PSNR:0,method:4,sns_strength:50,filter_strength:60,filter_sharpness:0,filter_type:1,partitions:0,segments:4,pass:1,show_compressed:0,preprocessing:0,autofilter:0,partition_limit:0,alpha_compression:1,alpha_filtering:1,alpha_quality:100,lossless:0,exact:0,image_hint:0,emulate_jpeg_size:0,thread_level:0,low_memory:0,near_lossless:100,use_delta_palette:0,use_sharp_yuv:0};
+    const out=(await maker).encode(d.data,d.width,d.height,o);if(!out)throw new Error('empty');
+    return new Blob([out],{type:'image/webp'});
+  }catch(e){maker=null;oops('webp',e);return new Promise(r=>c.toBlob(r,'image/jpeg',q/100+.05))}
+}
 async function shrink(file){
   const src=URL.createObjectURL(file),i=new Image();
   try{
     i.src=src;await i.decode();
-    for(const[max,q]of[[1280,.8],[1280,.6],[900,.6],[700,.5]]){
-      const k=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');
-      c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));
-      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);
-      const b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(b&&b.size<1000000)return b;
-    }
+    // Keep the best quality that lands near 150 KB. If none does, the last one is still clean.
+    let blob;
+    const k=Math.min(1,1280/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(i,0,0,c.width,c.height);
+    for(const q of[75,68,60]){blob=await toWebp(c,q);if(blob.size<=150000)break}
+    if(blob.size<1000000)return blob;
     throw new Error('Photo is too big');
   }finally{URL.revokeObjectURL(src)}
 }
@@ -208,7 +252,7 @@ async function post(){
 }
 /* finding the right place and CR */
 const plain=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
-const spotRow=(s,act,from)=>`<button class="row" ${act}="${esc(s.id)}">${badge(sum(s))}<span class="grow"><b>${esc(s.name)}</b><small>${esc([from!=null?far(from).replace('away','from your pin'):'',area(s.lat,s.lng)].filter(Boolean).join(' · '))}</small></span></button>`;
+const spotRow=(s,act,from)=>`<button class="row" ${act}="${esc(s.id)}">${badge(sum(s))}<span class="grow"><b>${esc(s.name)}</b><small>${esc([from!=null?far(from).replace('away','from your pin'):'',areaOf(s)].filter(Boolean).join(' · '))}</small></span></button>`;
 const around=(d,m)=>spots.map(s=>[s,L.latLng(d.lat,d.lng).distanceTo([s.lat,s.lng])]).filter(x=>x[1]<=m).sort((a,b)=>a[1]-b[1]);
 function near(){return`<h2 class="t">Is it one of these?</h2><p>These are already on the map near your pin. Adding to one keeps all its ratings together.</p>
 ${around(S.draft,100).map(([s,d])=>spotRow(s,'data-pick',d)).join('')}<div class="acts"><button class="go" data-act="none">None of these</button><button data-act="cancel">Cancel</button></div>`}
@@ -264,11 +308,11 @@ ${first?'<small>This shows on your ratings. You can still post any rating as ano
 <fieldset><legend>Avatar</legend><div class="pick">${Object.keys(PICS).map(x=>`<label title="${PICNAME[x]}"><input type="radio" name="pic" id="pic-${x}" value="${x}" aria-label="${PICNAME[x]}"${x===k?' checked':''}>${face(x+'-'+c,p.username,44)}</label>`).join('')}</div></fieldset>
 <fieldset><legend>Color</legend><div class="pick">${TINT.map((t,i)=>`<label><input type="radio" name="tint" id="tint-${i}" value="${i}" aria-label="Color ${i+1}"${i==c?' checked':''}><span class="tint" style="background:${t}"></span></label>`).join('')}</div></fieldset>
 <div class="acts" style="margin:0"><button class="go" id="psave">${first?'Continue':'Save changes'}</button>${first?'':'<button type="button" data-act="back">Back</button>'}</div></form>
-<div class="acts" style="border-top:1px solid var(--line);padding-top:16px">${user?.admin?`<button class="${reps.length?'go':''}" data-act="reports">Reports (${reps.length})</button>`:''}<button data-act="settings">Settings</button><button data-act="signout">Sign out</button>${first?'':ask('me','','Delete my account','Yes, delete my account and ratings')}</div>
-${user?.admin?'<p>You’re an admin. You can edit, merge or delete anything from its page.</p>':''}`;
+<div class="acts" style="border-top:1px solid var(--line);padding-top:16px">${user?.admin?`<button class="${reps.length?'go':''}" data-act="reports">Reports (${reps.length})</button>`:''}${first?'':`<button data-user="${esc(user.username)}">View my profile</button>`}<button data-act="settings">Settings</button><button data-act="signout">Sign out</button>${first?'':ask('me','','Delete my account','Yes, delete my account and ratings')}</div>
+${user?.admin?'<p>You’re an admin. You can edit, merge or delete anything from its page. Tap a username to manage Trusted.</p><button data-act="backup">Download backup</button><p><small>Has every place, CR, rating and report, but not photo files or emails. It shows who wrote anonymous ratings, so keep it private.</small></p>':''}`;
 }
 function place(){return`<button class="go" data-act="mine" style="width:100%;margin-bottom:6px">Use my location</button><p id="acc" style="margin:0 0 12px"><small>Best when you’re standing at the CR.</small></p><h2 style="font-size:24px;margin-bottom:6px">Or move the map until the pin is on the CR</h2>
-<div class="chips" style="margin:10px 0">${MARKS.map((m,i)=>`<button data-go="${i}">${esc(m[0])}</button>`).join('')}</div>
+${map.getCenter().distanceTo(HOME)>60000?'':`<div class="chips" style="margin:10px 0">${MARKS.map((m,i)=>`<button data-go="${i}">${esc(m[0])}</button>`).join('')}</div>`}
 <label class="f">Or paste coordinates from Google Maps<input type="text" id="xy" inputmode="text" autocomplete="off" placeholder="10.3178, 123.9050"></label>
 <small>In Google Maps, press and hold on the building to see its coordinates.</small>
 <div class="acts"><button class="go" data-act="here">Use this spot</button><button data-act="cancel">Cancel</button></div>`}
@@ -289,8 +333,8 @@ ${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(
 }
 function draw(){
   const v=S.view;document.body.classList.toggle('placing',v==='place');document.body.classList.toggle('rating',!['list','detail','room','place'].includes(v));
-  $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;$('me').innerHTML=user?.username?face(user.avatar,user.username,34)+(reps.length?'<i class="dot"></i>':''):'Sign in';$('me').className=user?.username?'pic':'';$('me').setAttribute('aria-label',user?.username?'Your account':'Sign in');$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=v!=='place';$('find').hidden=v==='place';
-  chips();$('body').innerHTML={list,detail,room,place,near,pick,same,form,photo,report,reports,edit,merge,settings,signin,account}[v]()+(v==='list'?`<div class="foot"><small>Version ${VERSION}</small><button data-act="settings">Settings</button><button data-act="debug">Copy debug info</button><a href="privacy.html">Privacy</a></div>`:'');drawPins();
+  $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;$('me').innerHTML=user?.username?face(user.avatar,user.username,34)+(reps.length?'<i class="dot"></i>':''):'Sign in';$('me').className=user?.username?'pic':'';$('me').setAttribute('aria-label',user?.username?'Your account':'Sign in');$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';
+  chips();$('body').innerHTML={list,detail,room,place,near,pick,same,form,person,photo,report,reports,edit,merge,settings,signin,account}[v]()+(v==='list'?`<div class="foot"><small>Version ${VERSION}</small><button data-act="settings">Settings</button><button data-act="debug">Copy debug info</button><a href="privacy.html">Privacy</a></div>`:'');drawPins();
   document.querySelectorAll('[data-load]').forEach(x=>eye.observe(x));spotName();
 }
 const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,...o,view:v};say('');draw();$('panel').scrollTop=0};
@@ -351,7 +395,7 @@ async function save(){
   if(d.access==='paid'&&+d.fee>0)r.fee=+d.fee;
   for(const[k]of TICK)r[k]=!!d[k];
   try{
-    const id=await store.saveRating(r,d.newRoom?{spot:d.spot,place:(d.place||'').trim(),type:d.type}:null,d.isNew?{id:d.spot,name:d.name.trim(),lat:d.lat,lng:d.lng}:null);
+    const id=await store.saveRating(r,d.newRoom?{spot:d.spot,place:(d.place||'').trim(),type:d.type}:null,d.isNew?{id:d.spot,name:d.name.trim(),area:d.area??=await lookUp(d.lat,d.lng),lat:d.lat,lng:d.lng}:null);
     await refresh();
     S.draft=null;S.q='';$('q').value='';S.fil=[];busy=false;openRoom(id);
     map.invalidateSize();const s=spots.find(x=>x.id===S.id);if(s)map.setView([s.lat,s.lng],14);
@@ -390,6 +434,15 @@ async function saveProfile(){
   try{await store.saveProfile(n,p.avatar);user=await store.me();await refresh();busy=false;first?resume():(go('list',{id:null}),say('Saved.'))}
   catch(e){oops('profile',e);busy=false;$('psave').disabled=false;say(why(e))}
 }
+async function backup(){
+  try{
+    const d=await store.backup(),a=document.createElement('a'),n=new Date();
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,1)],{type:'application/json'}));
+    a.download=`libang-backup-${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}.json`;
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    say('Backup downloaded.');
+  }catch(e){oops('backup',e);say('The backup couldn’t be made. Check your internet and try again.')}
+}
 async function signInWith(p){
   try{await store.signIn(p)}catch(e){oops('sign in',e);say('Sign-in didn’t start. Check your internet and try again.')}
 }
@@ -408,6 +461,9 @@ document.addEventListener('click',e=>{
   if(D.edit){const x=(D.edit==='spot'?spots:rooms).find(x=>x.id===D.id);return go('edit',{ed:{...x,kind:D.edit}})}
   if(D.merge)return go('merge',{mg:{kind:D.merge,id:D.id||S.id}});
   if(D.to)return go('merge',{mg:{...S.mg,to:D.to}});
+  if(D.vouch)return vouch(D.vouch);
+  if(D.user)return openUser(D.user);
+  if(D.trust){const n=S.person.username;return act(()=>store.setTrust(n,{yes:true,no:false,auto:null}[D.trust]),()=>openUser(n),'trust')}
   if(D.keep)return act(()=>store.keepReported(D.keep),()=>go('reports'),'keep');
   if(D.with)return signInWith(D.with);
   if(D.del)return del(D.del,D.id);
@@ -415,21 +471,21 @@ document.addEventListener('click',e=>{
   if(b.id==='me')return user?setup():go('signin',{id:null});
   if(D.go){const m=MARKS[D.go];return map.setView([m[1],m[2]],16)}
   if(b.id==='find')return locate();
-  ({add,newroom,post,undo,skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),none:()=>go('form'),differs:()=>{S.draft.differs=true;save()},
+  ({add,newroom,post,undo,backup,skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),none:()=>go('form'),differs:()=>{S.draft.differs=true;save()},
     domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
     signout:async()=>{await store.signOut();user=null;await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
-    debug:async()=>{const t=['Bidet Cebu '+VERSION,'Account: '+(user?.username?'signed in'+(user.admin?' (admin)':''):user?'no username yet':'signed out'),'Places: '+spots.length+', CRs: '+rooms.length+', ratings: '+revs.length+', photos: '+pics.length,'Look: '+pref('theme','auto')+', photos: '+pref('photos','ask'),'GPS: '+(me?'on, accurate to '+Math.round(me.acc)+' m':'off'),'Screen: '+innerWidth+'x'+innerHeight,navigator.userAgent,'Errors: '+(errors.join(' | ')||'none')].join('\n');
+    debug:async()=>{const t=['Libang '+VERSION,'Account: '+(user?.username?'signed in'+(user.admin?' (admin)':''):user?'no username yet':'signed out'),'Places: '+spots.length+', CRs: '+rooms.length+', ratings: '+revs.length+', photos: '+pics.length,'Look: '+pref('theme','auto')+', photos: '+pref('photos','ask'),'GPS: '+(me?'on, accurate to '+Math.round(me.acc)+' m':'off'),'Screen: '+innerWidth+'x'+innerHeight,navigator.userAgent,'Errors: '+(errors.join(' | ')||'none')].join('\n');
       try{await navigator.clipboard.writeText(t);say('Debug info copied. Paste it to Claude with what went wrong.')}catch{say(t)}},
 back:()=>go('list',{id:null,room:null}),clear:()=>{$('q').value='';go('list',{q:'',fil:[]})},
     cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
-    here:()=>{const c=map.getCenter();if(!inCebu(c.lat,c.lng))return say('Move the pin to somewhere in Cebu first.');const draft={...blank,isNew:true,newRoom:true,lat:+c.lat.toFixed(6),lng:+c.lng.toFixed(6)};go(around(draft,100).length?'near':'form',{draft})}
+    here:()=>{const c=map.getCenter().wrap();const draft={...blank,isNew:true,newRoom:true,lat:+c.lat.toFixed(6),lng:+c.lng.toFixed(6)};go(around(draft,100).length?'near':'form',{draft})}
   })[D.act]?.();
 });
 document.addEventListener('submit',e=>{e.preventDefault();({pform:saveProfile,eform:saveEdit,rform:sendReport,form:save})[e.target.id]?.()});
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='q'){S.q=t.value;$('body').innerHTML=list();drawPins();return}
-  if(t.id==='xy'){const m=t.value.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);if(m){inCebu(+m[1],+m[2])?(say(''),map.setView([+m[1],+m[2]],17)):say('Those coordinates are outside Cebu.')}return}
+  if(t.id==='xy'){const m=t.value.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);if(m){onMap(+m[1],+m[2])?(say(''),map.setView([+m[1],+m[2]],17)):say('Those coordinates don’t look right.')}return}
   if(t.name?.startsWith('set-')){setPref(t.name.slice(4),t.value);theme();return}
   if(S.view==='edit'){if(t.id==='ename')S.ed.name=t.value;if(t.id==='eplace')S.ed.place=t.value;if(t.name==='etype')S.ed.type=t.value;return}
   if(S.view==='photo'){if(t.name==='anon')S.pic.anon=t.value==='1';return}
@@ -453,8 +509,11 @@ document.addEventListener('change',async e=>{
 });
 const fresh=()=>{if(['list','detail','room'].includes(S.view)){const y=$('panel').scrollTop;draw();$('panel').scrollTop=y}};
 async function refresh(){
-  try{const d=await store.load(user?.admin);({spots,rooms,reviews:revs,photos:pics,reports:reps}=d);ready=true;fresh()}
-  catch(e){oops('load',e);ready=true;fresh();say('Saved bidets couldn’t be loaded. Check your internet and reload.')}
+  try{
+    const d=await store.load(user);
+    if(d)({spots,rooms,reviews:revs,photos:pics,reports:reps}=d);
+    const old=d?.offline;ready=true;if(d)fresh();if(old)say('You seem to be offline. Showing what was saved on this device.');
+  }catch(e){oops('load',e);ready=true;fresh();say('Saved bidets couldn’t be loaded. Check your internet and reload.')}
 }
 theme();
 async function boot(){

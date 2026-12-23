@@ -1,4 +1,4 @@
-# Bidet Cebu setup
+# Libang setup
 
 Do part 1, then part 2.
 A computer is easier than a phone for this. Menu names on these sites may shift a little over time.
@@ -49,5 +49,6 @@ Tap **Copy debug info** at the bottom of the list. Paste it to Claude with what 
 | `store.js` | Saving and loading |
 | `config.js` | Your Supabase settings |
 | `barangays.json` | Barangay outlines (PSA, via faeldon/philippines-json-maps) |
-| `setup.sql`, `upgrade-0.5.sql` | Create the database, run in that order |
+| `setup.sql`, then each `upgrade` file in number order | Create the database, run in that order |
+| `webp.js`, `webp.wasm` | Makes smaller photos on iPhones (see `webp-license.txt`) |
 | `setup.html` | Setup steps with copy buttons |

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Bidet Cebu setup</title>
+<title>Libang setup</title>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="style.css?v=0.5">
@@ -25,13 +25,13 @@ h1{font-size:30px}h2{font-size:23px;margin:34px 0 8px}ol{padding-left:22px}li{ma
 <div class="c"><code id="site"></code><button data-copy="site">Copy</button></div>
 
 <h2>3. GitHub sign-in</h2>
-<ol><li>Open <a href="https://github.com/settings/applications/new" target="_blank" rel="noopener">New OAuth app</a>. Name it Bidet Cebu.</li>
+<ol><li>Open <a href="https://github.com/settings/applications/new" target="_blank" rel="noopener">New OAuth app</a>. Name it Libang.</li>
 <li>Homepage URL: the site address from step 2.</li><li>Authorization callback URL:<div class="c"><code id="cb"></code><button data-copy="cb">Copy</button></div></li>
 <li>Leave Device Flow off, tap Register application, then Generate a new client secret.</li>
 <li>In Supabase, open <a data-sb="auth/providers" target="_blank" rel="noopener">Sign In / Providers</a>, expand GitHub, turn it on, paste the Client ID and Client secret, and Save.</li></ol>
 
 <h2>4. Google sign-in</h2>
-<ol><li>Open the <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Google Auth Platform</a>, create a project called Bidet Cebu, and tap Get started if you see it. Choose <b>External</b> for the audience.</li>
+<ol><li>Open the <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Google Auth Platform</a>, create a project called Libang, and tap Get started if you see it. Choose <b>External</b> for the audience.</li>
 <li>Under Clients, create a client. Type: <b>Web application</b>.</li>
 <li>Authorized JavaScript origins:<div class="c"><code id="origin"></code><button data-copy="origin">Copy</button></div></li>
 <li>Authorized redirect URIs:<div class="c"><code id="cb2"></code><button data-copy="cb2">Copy</button></div></li>

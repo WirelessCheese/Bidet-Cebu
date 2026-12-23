@@ -74,3 +74,8 @@ h2.t{font-size:24px;margin-bottom:6px}h3{margin:18px 0 6px;font-size:20px}.grow{
 .btn{position:relative;display:grid;place-items:center;min-height:48px;border:1px solid var(--line);border-radius:12px;font-weight:600;cursor:pointer}.btn.go{background:var(--main);border-color:var(--main);color:var(--on)}.btn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.btn:has(:focus-visible){outline:3px solid var(--hot);outline-offset:2px}
 .seg.one{grid-auto-flow:row;grid-template-columns:1fr}#me{position:relative}.dot{position:absolute;top:3px;right:3px;width:12px;height:12px;border-radius:50%;background:var(--hot);border:2px solid var(--bg)}
 #body>.stack{margin-top:14px;max-width:560px}
+
+.top h1 small{display:block;font:500 13px/1.2 Figtree,system-ui,sans-serif}@media(max-width:360px){.top h1 small{display:none}}
+.tag.trust{background:light-dark(#8a5a00,#f2c14e);color:light-dark(#fff,#241a00)}
+.name{border:0;background:none;padding:0 2px;min-height:32px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;overflow-wrap:anywhere}
+.vouch{margin-inline-end:8px!important}.vouch[aria-pressed=true]{background:var(--main);color:var(--on);border-color:var(--main)}.vn{margin-top:6px}.q{display:block;margin-top:4px;overflow-wrap:anywhere}
