@@ -199,3 +199,5 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 .wait{opacity:.8!important}.wait::after{content:"…";display:inline-block;overflow:hidden;vertical-align:bottom;width:1.1em;text-align:start;animation:dots 1s steps(4) infinite}@keyframes dots{from{width:0}}
 
 #names .chips+b{margin-top:14px}
+
+.ph.off{height:110px;color:var(--soft);font-weight:700;text-align:center;border-radius:20px}.fog .ph{overflow:hidden}.fog .ph img{filter:blur(26px);pointer-events:none}
