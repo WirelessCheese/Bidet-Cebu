@@ -2,11 +2,11 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const CITY=['Cebu City','Mandaue','Lapu-Lapu','Talisay'];
 // approximate positions, only for finding your way around
 const MARKS=[['IT Park',10.3304,123.9067],['Ayala Center',10.3178,123.905],['SM City',10.3111,123.9181],['SM Seaside',10.2813,123.8795],['Fuente Osmeña',10.3098,123.8935],['Carbon Market',10.2921,123.899],['USC Talamban',10.3528,123.913],['USC Downtown',10.2997,123.899],['Capitol',10.3169,123.8908]];
-const KIND={spray:'Spray hose',built:'Built-in bidet',tabo:'Tabo only',none:'No bidet'};
+const KIND={spray:'Bidet hose',built:'Built into toilet',tabo:'Tabo only',none:'No bidet'};
 const ACCESS={free:'Free for anyone',customer:'Customers only',paid:'Pay to use'};
 const RATE=[['pressure','Water pressure','Trickle','Power wash'],['clean','Cleanliness','Avoid','Spotless'],['cond','Bidet condition','Broken or leaking','Like new']];
 const TICK=[['soap','Soap'],['tissue','Tissue'],['lock','Door locks'],['pwd','PWD friendly']];
-const TYPE={Men:'Men',Women:'Women','All-gender':'All-gender',PWD:'PWD','':'Not sure'};
+const TYPE={Men:'Men',Women:'Women','All-gender':'Unisex, one for all',PWD:'PWD','':'Not sure'};
 const LAYOUT={private:'Private room',shared:'Shared','':'Not sure'};
 const YESNO={yes:'Yes',no:'No','':'Not sure'};
 const canUrinal=(type,layout)=>layout==='shared'&&(type==='Men'||type==='All-gender');
@@ -17,7 +17,7 @@ const REASON={photo:{gross:'Gross or inappropriate',person:'Shows a person',wron
   review:{spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.8.5';
+const VERSION='0.8.11';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -59,7 +59,7 @@ function sum(s){
   const all=inSpot(s.id).map(stat),kinds=Object.keys(KIND).filter(k=>all.some(t=>t.kind===k));
   return {all,n:all.length,kinds,kind:kinds[0],pics:all.reduce((n,t)=>n+t.pics,0),score:avg(all.map(t=>t.score).filter(x=>x!=null))};
 }
-const roomName=m=>[m.place,m.type&&(m.type==='All-gender'?'All-gender CR':m.type+'’s CR').replace('PWD’s','PWD')].filter(Boolean).join(' · ')||'CR';
+const roomName=m=>[m.place,m.type&&(m.type==='All-gender'?'Unisex CR':m.type+'’s CR').replace('PWD’s','PWD')].filter(Boolean).join(' · ')||'CR';
 const newId=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 // Settings stay on this device.
 const pref=(k,d)=>{try{return localStorage.getItem('bidet-'+k)||d}catch{return d}};
@@ -102,7 +102,7 @@ const still=matchMedia('(prefers-reduced-motion:reduce)');
 const pop=(el,delay=0,big=1.08)=>{if(el&&!still.matches)el.animate?.([{scale:1},{scale:.88,offset:.28},{scale:big,offset:.62},{scale:.98,offset:.82},{scale:1}],{duration:340,delay,easing:'ease-out'})};
 // Buttons are often redrawn by the tap itself, so pop the new copy of the same button.
 document.addEventListener('click',e=>{
-  const b=e.target.closest('button,.acts a');if(!b||b.id==='grip')return;
+  const b=e.target.closest('button,.acts a');if(!b||b.id==='grip')return;last=b;
   const d=Object.entries(b.dataset)[0],key=b.id?'#'+b.id:d&&`[data-${d[0]}="${CSS.escape(d[1])}"]`,vouched=b.dataset.vouch&&b.getAttribute('aria-pressed')==='false';
   requestAnimationFrame(()=>{const x=b.isConnected?b:key&&document.querySelector(key);pop(x);if(x&&vouched&&x.getAttribute('aria-pressed')==='true')splash(x)});
 },true);
@@ -136,21 +136,23 @@ map.on('movestart',()=>$('aim').classList.add('up'));map.on('moveend',()=>$('aim
 const landed=new Map();
 new ResizeObserver(()=>map.invalidateSize()).observe($('mapbox'));
 function drawPins(){
-  pins.clearLayers();if(S.view==='place')return;
-  for(const s of shown()){const t=sum(s),big=s.id===S.id&&S.view!=='list',w=big?48:36,h=w*1.3,fall=landed.get(s.id)!==big;landed.set(s.id,big);
-    L.marker([s.lat,s.lng],{title:s.name,alt:s.name,zIndexOffset:big?1000:0,icon:L.divIcon({className:'pin',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg${fall?' class="fall"':''} width="${w}" height="${h}" viewBox="0 0 40 52"><path d="M20 1C28 12 38 21 38 32a18 18 0 0 1-36 0C2 21 12 12 20 1z" fill="${col(t)}" stroke="#fff" stroke-width="2.5"/><path d="M9 31c0-5 3-10 6-13" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><text x="21" y="39">${t.kind==='none'?'×':num(t.score)}</text></svg>`})}).on('click',()=>open(s.id)).addTo(pins)}
+  const dim=S.view==='place';pins.clearLayers();
+  for(const s of dim?spots:shown()){const t=sum(s),big=s.id===S.id&&S.view!=='list',w=big?48:36,h=w*1.3,fall=landed.get(s.id)!==big;landed.set(s.id,big);
+    L.marker([s.lat,s.lng],{interactive:!dim,opacity:dim?.55:1,title:s.name,alt:s.name,zIndexOffset:big?1000:0,icon:L.divIcon({className:'pin',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg${fall?' class="fall"':''} width="${w}" height="${h}" viewBox="0 0 40 52"><path d="M20 1C28 12 38 21 38 32a18 18 0 0 1-36 0C2 21 12 12 20 1z" fill="${col(t)}" stroke="#fff" stroke-width="2.5"/><path d="M9 31c0-5 3-10 6-13" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><text x="21" y="39">${t.kind==='none'?'×':num(t.score)}</text></svg>`})}).on('click',()=>open(s.id)).addTo(pins)}
 }
 /* GPS */
 function locate(){
   if(!navigator.geolocation)return say('This browser can’t share your location.');
-  // Phones start with a rough guess and improve, so read for up to 12 seconds and keep the best.
+  // Phones start with a rough guess and improve. Keep the best reading: up to 12 seconds to look around, 45 to place a pin.
   follow=true;best=null;$('find').textContent='Finding you…';
   if(S.view==='place')$('acc').textContent='Finding you. Hold still for a few seconds…';
-  clearTimeout(timer);timer=setTimeout(()=>{if(best)settle()},12000);
+  clearTimeout(timer);timer=setTimeout(()=>{if(best)settle();else timer=setTimeout(settle,20000)},S.view==='place'?45000:12000);
   if(watch!=null)navigator.geolocation.clearWatch(watch);
   watch=navigator.geolocation.watchPosition(p=>{
     const now={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};
     if(follow&&best&&now.acc>=best.acc)return;
+    // Afterwards, a rougher reading only counts if it shows you've really moved.
+    now.t=Date.now();if(!follow&&me&&now.acc>me.acc&&(L.latLng(now).distanceTo(me)<=now.acc||now.t-me.t<10000))return;
     me=now;
     dot.clearLayers();
     L.circle([me.lat,me.lng],{radius:me.acc,color:'#1769e0',weight:1,fillOpacity:.12,interactive:false}).addTo(dot);
@@ -164,15 +166,45 @@ function locate(){
 }
 function found(){
   say('');map.setView([me.lat,me.lng],S.view==='place'?19:16,{animate:false});
-  if(S.view==='place')$('acc').textContent='Accurate to about '+Math.round(me.acc)+' m. Still improving, hold still…';else fresh();
+  if(S.view==='place')$('acc').textContent='Accurate to about '+Math.round(me.acc)+' m, and still improving. You can carry on if the pin looks right.';else fresh();
 }
 function settle(){
   if(!follow)return;
   follow=false;clearTimeout(timer);$('find').textContent='Find me';
-  if(S.view==='place'&&best)$('acc').textContent='Accurate to about '+Math.round(best.acc)+' m. '+(best.acc>25?'That’s rough. Go near a window or outside and try again, or move the map yourself.':'Move the map if the pin is off.');
+  if(S.view==='place'&&best)$('acc').textContent='Accurate to about '+Math.round(best.acc)+' m. '+(best.acc>20?'That’s rough, so check the pin.':'Move the map if the pin is off.');
 }
 // Moving the map yourself always wins over GPS.
-map.on('dragstart',settle);
+map.on('dragstart',()=>{settle();});
+/* names of buildings and shops near the pin, from OpenStreetMap */
+let picked=null,names={at:null,list:[]},look=null,asking=0;
+const near0=()=>{const c=map.getCenter().wrap();return names.list.map(x=>[x,c.distanceTo(x)]).filter(x=>x[1]<130).sort((a,b)=>a[1]-b[1]).slice(0,8)};
+function showNames(){
+  const el=$('names');if(!el)return;const a=near0(),c=map.getCenter().wrap(),have=map.getZoom()<16?[]:around(c,30).slice(0,3),taken=have.map(([x])=>plain(x.name));
+  const rest=a.filter(([x])=>!taken.includes(plain(x.name)));
+  el.innerHTML=(have.length?`<b>Already on Libang here. Tap to rate it.</b><div class="chips wrap">${have.map(([x])=>`<button data-pick="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`:'')
+    +(rest.length?`<b>At one of these? Tap to move the pin there.</b><div class="chips wrap">${rest.map(([x])=>`<button data-name="${names.list.indexOf(x)}" aria-pressed="${picked===x}">${esc(x.name)}</button>`).join('')}</div>`:'');
+}
+async function findNames(){
+  if(S.view!=='place'||map.getZoom()<16)return;const c=map.getCenter().wrap(),id=++asking;
+  if(names.at&&c.distanceTo(names.at)<60)return;
+  try{
+    const d=await(await fetch(`https://photon.komoot.io/reverse?lat=${c.lat.toFixed(5)}&lon=${c.lng.toFixed(5)}&radius=0.2&limit=40`,{signal:AbortSignal.timeout?.(9000)})).json();if(id!==asking)return;
+    const seen=new Set(),good=/^(amenity|shop|tourism|leisure|office|building|healthcare)$/;
+    names={at:c,list:(d.features||[]).filter(f=>good.test(f.properties?.osm_key)).map(f=>({name:String(f.properties.name||'').trim().slice(0,80),lat:f.geometry?.coordinates?.[1],lng:f.geometry?.coordinates?.[0]})).filter(x=>x.name&&Number.isFinite(x.lat)&&Number.isFinite(x.lng)&&!seen.has(x.name)&&seen.add(x.name))};
+    showNames();
+  }catch(e){oops('names',e)}
+}
+map.on('moveend',()=>{
+  if(S.view!=='place')return;if(picked&&map.getCenter().distanceTo(picked)>40)picked=null;
+  showNames();clearTimeout(look);look=setTimeout(findNames,900);
+});
+function pickName(i){settle();picked=names.list[i];map.setView([picked.lat,picked.lng],19,{animate:false});showNames();say('')}
+function here(){
+  settle();
+  // Too far out to place a pin properly, so zoom in first.
+  if(map.getZoom()<16){map.setZoom(18,{animate:false});$('acc').textContent='Zoomed in so you can put the pin exactly on the CR.';return}
+  const c=map.getCenter().wrap();go('form',{draft:{...blank,name:picked?.name||'',isNew:true,newRoom:true,lat:+c.lat.toFixed(6),lng:+c.lng.toFixed(6)}});
+}
 /* list */
 function shown(){
   const q=S.q.trim().toLowerCase(),f=S.fil;
@@ -315,8 +347,6 @@ async function post(){
 const plain=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
 const spotRow=(s,act,from)=>`<button class="row" ${act}="${esc(s.id)}">${badge(sum(s))}<span class="grow"><b>${esc(s.name)}</b><small>${esc([from!=null?far(from).replace('away','from your pin'):'',areaOf(s)].filter(Boolean).join(' · '))}</small></span></button>`;
 const around=(d,m)=>spots.map(s=>[s,L.latLng(d.lat,d.lng).distanceTo([s.lat,s.lng])]).filter(x=>x[1]<=m).sort((a,b)=>a[1]-b[1]);
-function near(){return`<h2 class="t">Is it one of these?</h2><p>These are already on the map near your pin. Adding to one keeps all its ratings together.</p>
-${around(S.draft,100).map(([s,d])=>spotRow(s,'data-pick',d)).join('')}<div class="acts"><button class="go" data-act="none">None of these</button><button data-act="cancel">Cancel</button></div>`}
 function pick(){
   const s=spots.find(x=>x.id===S.id);return`<h2 class="t">Which CR did you use?</h2><p>${esc(s.name)}</p>${inSpot(s.id).map(m=>roomRow(m,'data-rate')).join('')}
 <div class="acts"><button class="go" data-act="newroom">It’s not listed</button><button data-act="cancel">Cancel</button></div>`;
@@ -342,7 +372,7 @@ function edit(){
 <div class="acts" style="margin:0"><button class="go" id="esave">Save</button><button type="button" data-act="undo">Cancel</button></div></form>`;
 }
 const whereIn=(p,place,type)=>`<label class="f">Where is the CR? (optional)<input type="text" id="${p}place" maxlength="140" value="${esc(place)}" placeholder="3rd floor, beside the food court"></label>
-<fieldset><legend>Which CR?</legend><div class="seg two">${Object.entries(TYPE).map(([v,n])=>`<label><input type="radio" name="${p}type" id="${p}type-${v||'none'}" value="${v}"${type===v?' checked':''}>${n}</label>`).join('')}</div></fieldset>`;
+<fieldset><legend>Which CR did you use?</legend><div class="seg two">${Object.entries(TYPE).map(([v,n])=>`<label><input type="radio" name="${p}type" id="${p}type-${v||'none'}" value="${v}"${type===v?' checked':''}>${n}</label>`).join('')}</div><div class="ends"><span>Men’s and women’s are separate? Pick only the one you used. The other can be added as its own CR.</span></div></fieldset>`;
 const radios=(name,o,on)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${name}" id="${name}-${v||'none'}" value="${v}"${on===v?' checked':''}>${n}</label>`).join('');
 const layoutIn=(p,type,layout,urinals,known)=>`${known?'':`<fieldset><legend>Private or shared? (optional)</legend><div class="seg">${radios(p+'layout',{...LAYOUT,private:'Private'},layout)}</div><div class="ends"><span>Private is one person at a time. Shared has several cubicles.</span></div></fieldset>`}
 <fieldset id="ubox"${canUrinal(type,layout)?'':' hidden'}><legend>Are there urinals? (optional)</legend><div class="seg">${radios(p+'urinals',YESNO,urinals)}</div></fieldset>`;
@@ -377,11 +407,13 @@ ${first?'<small>This shows on your ratings. You can still post any rating as ano
 <div class="acts" style="border-top:1px solid var(--line);padding-top:16px">${user?.admin?`<button class="${reps.length?'go':''}" data-act="reports">Reports (${reps.length})</button>`:''}${first?'':`<button data-user="${esc(user.username)}">View my profile</button>`}<button data-act="settings">Settings</button><button data-act="signout">Sign out</button>${first?'':ask('me','','Delete my account','Yes, delete my account and ratings')}</div>
 ${user?.admin?'<p>You’re an admin. You can edit, merge or delete anything from its page. Tap a username to manage Trusted.</p><div class="card"><b>Backups</b><p>'+(kept?(kept.saved_at?'Last download: '+day(kept.saved_at):'No download yet')+'<br>'+(+kept.copies?'Automatic copies: '+kept.copies+', newest '+day(kept.latest):'No automatic copies yet'):'')+'</p><div class="acts"><button data-act="backup">Download backup</button><label class="btn"><input type="file" id="zipfile" accept=".zip,application/zip">Put photos back</label></div></div><p><small>The download has every place, CR, rating, report and photo, but no emails. It shows who wrote anonymous ratings, so keep it private.</small></p>':''}`;
 }
-function place(){return`<button class="go" data-act="mine" style="width:100%;margin-bottom:6px">Use my location</button><p id="acc" style="margin:0 0 12px"><small>Best when you’re standing at the CR.</small></p><h2 style="font-size:24px;margin-bottom:6px">Or move the map until the pin is on the CR</h2>
-${map.getCenter().distanceTo(HOME)>60000?'':`<div class="chips" style="margin:10px 0">${MARKS.map((m,i)=>`<button data-go="${i}">${esc(m[0])}</button>`).join('')}</div>`}
-<label class="f">Or paste coordinates from Google Maps<input type="text" id="xy" inputmode="text" autocomplete="off" placeholder="10.3178, 123.9050"></label>
-<small>In Google Maps, press and hold on the building to see its coordinates.</small>
-<div class="acts"><button class="go" data-act="here">Use this spot</button><button data-act="cancel">Cancel</button></div>`}
+function place(){return`<h2 class="t">Put the pin on the CR</h2><p style="margin:0 0 12px">Move the map under the pin, or let your phone find you.</p>
+<button class="go" data-act="mine" style="width:100%">Use my location</button><p id="acc" style="margin:4px 0 12px"><small>Best when you’re standing at the CR.</small></p>
+<div id="names"></div>
+<div class="acts"><button class="go" data-act="here">Use this spot</button><button data-act="cancel">Cancel</button></div>
+${map.getCenter().distanceTo(HOME)>60000?'':`<h3>Jump to an area</h3><div class="chips">${MARKS.map((m,i)=>`<button data-go="${i}">${esc(m[0])}</button>`).join('')}</div>`}
+<label class="f" style="margin-top:18px">Or paste coordinates from Google Maps<input type="text" id="xy" inputmode="text" autocomplete="off" placeholder="10.3178, 123.9050"></label>
+<small>In Google Maps, press and hold on the building to see its coordinates.</small>`}
 const DROP='<svg width="52" height="62" viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2C27 12 37 20 37 30a17 17 0 0 1-34 0C3 20 13 12 20 2z"/></svg>';
 function form(){
   const d=S.draft,opt=(k,o)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${d[k]===v?' checked':''}>${n}</label>`).join('');
@@ -390,7 +422,7 @@ function form(){
 ${d.isNew?`<label class="f">Name of the place<input type="text" id="name" maxlength="80" value="${esc(d.name)}" placeholder="Mall, café or building"></label>`:''}
 ${d.newRoom?whereIn('',d.place,d.type):`<p class="card">${esc([roomName(m),...labels(m)].join(' · '))}</p>`}
 ${d.newRoom||!m?.layout?layoutIn('',d.newRoom?d.type:m?.type,d.layout,d.urinals):canUrinal(m.type,m.layout)&&m.urinals==null?layoutIn('',m.type,m.layout,d.urinals,true):''}
-<fieldset><legend>What do you wash with?</legend><div class="seg two">${opt('kind',KIND)}</div></fieldset>
+<fieldset><legend>What do you wash with?</legend><div class="seg two">${opt('kind',KIND)}</div><div class="ends"><span>A bidet hose hangs beside the toilet and you hold the sprayer. Built in means it sprays from the seat or bowl.</span></div></fieldset>
 ${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(d.kind)?' hidden':''}><legend>${n}</legend><div class="seg drops">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="${k}" id="${k}-${i}" value="${i}"${d[k]===i?' checked':''}>${DROP}<span>${i}</span></label>`).join('')}</div><div class="ends"><span>${lo}</span><span>${hi}</span></div></fieldset>`).join('')}
 <fieldset><legend>What else is there?</legend><div class="tick">${TICK.map(([k,n])=>`<label><input type="checkbox" id="${k}"${d[k]?' checked':''}>${n}</label>`).join('')}</div></fieldset>
 <label class="f">Who can use it?<select id="access">${Object.entries(ACCESS).map(([v,n])=>`<option value="${v}"${d.access===v?' selected':''}>${n}</option>`).join('')}</select></label>
@@ -402,7 +434,11 @@ ${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(
 function draw(){
   const v=S.view;document.body.dataset.view=v;document.body.classList.toggle('placing',v==='place');document.body.classList.toggle('rating',!['list','detail','room','place'].includes(v));
   $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;$('me').innerHTML=user?.username?face(user.avatar,user.username,34)+(reps.length?'<i class="dot"></i>':''):'Sign in';$('me').className=user?.username?'pic':'';$('me').setAttribute('aria-label',user?.username?'Your account':'Sign in');$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';
-  chips();$('body').innerHTML=(v==='list'?nag():'')+{list,detail,room,place,near,pick,same,form,person,photo,report,reports,edit,merge,settings,signin,account}[v]()+(v==='list'?`<div class="foot"><small>Version ${VERSION}</small><button data-act="settings">Settings</button><button data-act="debug">Copy debug info</button><a href="privacy.html">Privacy</a></div>`:'');drawPins();
+  chips();$('body').innerHTML=(v==='list'?nag():'')+{list,detail,room,place,pick,same,form,person,photo,report,reports,edit,merge,settings,signin,account}[v]()+(v==='list'?`<div class="foot"><small id="ver">Version ${VERSION}</small><button data-act="settings">Settings</button>${user?.admin?'<button data-act="debug">Copy debug info</button>':''}<a href="privacy.html">Privacy</a></div>`:'');drawPins();
+  // The way back sits beside the handle, outside the part that scrolls.
+  const old=$('body').firstElementChild,up=$('up'),has=old?.matches('button')&&/^Back/.test(old.textContent);
+  for(const x of Object.keys(up.dataset))delete up.dataset[x];
+  up.hidden=!has;if(has){Object.assign(up.dataset,old.dataset);up.setAttribute('aria-label',old.textContent);old.remove()}
   document.querySelectorAll('[data-load]').forEach(x=>eye.observe(x));spotName();
 }
 const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,...o,view:v};say('');draw();$('panel').scrollTop=0;enter()};
@@ -426,7 +462,9 @@ function resume(){
   else if(w?.act==='open'&&spots.some(s=>s.id===w.id))open(w.id);
   else go('list',{id:null,room:null});
 }
-const add=()=>{if(gate({act:'add'}))go('place',{id:null,room:null,draft:null})};
+const add=()=>{if(gate({act:'add'})){best=picked=null;go('place',{id:null,room:null,draft:null});showNames();findNames();
+  // Find them straight away if they've already allowed it.
+  if(watch!=null)locate();else navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted'&&S.view==='place')locate()}).catch(()=>{})}};
 function rate(id){
   if(!gate({act:'rate',id}))return;const m=rooms.find(x=>x.id===id),r=revs.find(x=>x.room===id&&x.mine);
   go('form',{id:m.spot,room:id,draft:{...blank,...r,fee:r?.fee??'',room:id,spot:m.spot}});
@@ -436,7 +474,7 @@ const addPhoto=id=>{if(gate({act:'open',id}))go('photo',{id:rooms.find(m=>m.id==
 const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,access:'free',fee:'',text:'',anon:false};
 function why(e){
   const m=String(e?.message||e);
-  if(/fetch|network|load failed/i.test(m))return'That didn’t save. Check your internet and try again.';
+  if(/fetch|network|load failed|timed? ?out|abort/i.test(m))return'That didn’t save. Check your internet and try again.';
   if(/SIGN_IN|JWT|NO_USERNAME/.test(m))return'You’ve been signed out. Open the site in a new tab, sign in, then come back and save.';
   if(/USERNAME_TAKEN/.test(m))return'That username is taken. Try another one.';
   if(/TOO_MANY/.test(m))return'You’ve added a lot today. Try again tomorrow.';
@@ -454,7 +492,7 @@ async function save(){
   const fee=String(d.fee??'').trim();
   if(d.access==='paid'&&fee&&!(/^\d+$/.test(fee)&&+fee<=999)){say('The fee must be a whole number from 0 to 999 pesos.');return}
   if(d.isNew&&!d.differs&&twins(d).length)return go('same');
-  busy=true;let b=$('save');if(b){b.disabled=true;b.textContent='Saving…'}
+  busy=true;let b=$('save');if(b){b.disabled=true;b.classList.add('wait');b.textContent='Saving'}
   // Keep the same ids if a save has to be tried again.
   if(d.isNew)d.spot=d.newSpot??=newId();
   if(d.newRoom)d.room??=newId();
@@ -469,10 +507,10 @@ async function save(){
     S.draft=null;S.q='';$('q').value='';S.fil=[];busy=false;openRoom(id);splash();
     map.invalidateSize();const s=spots.find(x=>x.id===S.id);if(s)map.setView([s.lat,s.lng],14);
     if(!pics.some(p=>p.room===id&&p.mine)){const back=S.id;go('photo',{id:back,room:id,after:true})}
-  }catch(e){oops('save',e);busy=false;if(S.view!=='form')go('form');b=$('save');b.disabled=false;b.textContent='Save rating';say(why(e)+' Your answers are still here.')}
+  }catch(e){oops('save',e);busy=false;if(S.view!=='form')go('form');b=$('save');b.disabled=false;b.classList.remove('wait');b.textContent='Save rating';say(why(e)+' Your answers are still here.')}
 }
 async function del(kind,id){
-  if(busy)return;busy=true;
+  if(busy)return say('Still working on the last thing. One moment.');busy=true;const stop=working();
   try{
     // Remove the photo files first. Once the entry is gone, nobody has permission to.
     const gone=pics.filter(p=>kind==='pic'?p.id===id:kind==='room'?p.room===id:kind==='spot'?inSpot(id).some(m=>m.id===p.room):kind==='me'&&p.mine);
@@ -482,11 +520,19 @@ async function del(kind,id){
       const from=S.view;await store.drop(kind,id);await refresh();
       if(from==='reports')go('reports');else if(kind==='spot')go('list',{id:null});else if(kind==='room')open(S.id);else go(from);
     }
-  }catch(e){oops('delete',e);S.sure=null;draw();say(why(e).replace('That didn’t save','That didn’t work'))}
+    stop();
+  }catch(e){stop();oops('delete',e);S.sure=null;draw();say(why(e).replace('That didn’t save','That didn’t work'))}
   busy=false;
 }
+// Shows that something is happening on the button that was tapped, and says so if the internet is slow.
+let last=null;
+function working(){
+  const b=last,html=b?.innerHTML,t=setTimeout(()=>say('Your internet seems slow. Still working on it, so keep this page open.'),5000);
+  if(b?.isConnected&&b.matches('button')){b.disabled=true;b.classList.add('wait');b.textContent=/save/i.test(b.textContent)?'Saving':/delete/i.test(b.textContent)?'Deleting':/send/i.test(b.textContent)?'Sending':'One moment'}
+  return()=>{clearTimeout(t);if(b?.isConnected&&b.classList.contains('wait')){b.disabled=false;b.classList.remove('wait');b.innerHTML=html}};
+}
 async function act(fn,done,fail){
-  if(busy)return;busy=true;try{await fn();await refresh();busy=false;done()}catch(e){oops(fail,e);busy=false;say(why(e).replace('That didn’t save','That didn’t work'))}
+  if(busy)return say('Still working on the last thing. One moment.');busy=true;const stop=working();try{await fn();await refresh();stop();busy=false;done()}catch(e){stop();oops(fail,e);busy=false;say(why(e).replace('That didn’t save','That didn’t work'))}
 }
 const saveEdit=()=>{
   const e=S.ed;if(e.kind==='spot'&&!e.name.trim())return say('The place needs a name.');
@@ -499,9 +545,9 @@ const sendReport=()=>{
 async function saveProfile(){
   const p=S.prof,n=p.username.trim();if(busy)return;
   if(!/^[A-Za-z0-9_]{3,20}$/.test(n)){say('Use 3 to 20 letters, numbers or underscores, with no spaces.');return}
-  busy=true;$('psave').disabled=true;const first=!user?.username;
-  try{await store.saveProfile(n,p.avatar);user=await store.me();await refresh();busy=false;first?resume():(go('list',{id:null}),say('Saved.'))}
-  catch(e){oops('profile',e);busy=false;$('psave').disabled=false;say(why(e))}
+  busy=true;const stop=working(),first=!user?.username;
+  try{await store.saveProfile(n,p.avatar);user=await store.me();await refresh();stop();busy=false;first?resume():(go('list',{id:null}),say('Saved.'))}
+  catch(e){stop();oops('profile',e);busy=false;say(why(e))}
 }
 /* backups: a plain zip with the data and every photo */
 let kept=null;
@@ -572,6 +618,11 @@ const nag=()=>{
 async function signInWith(p){
   try{await store.signIn(p)}catch(e){oops('sign in',e);say('Sign-in didn’t start. Check your internet and try again.')}
 }
+const debug=async()=>{const t=['Libang '+VERSION,'Account: '+(user?.username?'signed in'+(user.admin?' (admin)':''):user?'no username yet':'signed out'),'Places: '+spots.length+', CRs: '+rooms.length+', ratings: '+revs.length+', photos: '+pics.length,'Look: '+pref('theme','auto')+', photos: '+pref('photos','ask'),'GPS: '+(me?'on, accurate to '+Math.round(me.acc)+' m':'off'),'Screen: '+innerWidth+'x'+innerHeight,navigator.userAgent,'Errors: '+(errors.join(' | ')||'none')].join('\n');
+      try{await navigator.clipboard.writeText(t);say('Debug info copied. Paste it with what went wrong.')}catch{say(t)}};
+// Only admins see the button. Anyone else can tap the version number five times if we need their details.
+let taps=0;
+document.addEventListener('click',e=>{taps=e.target.id==='ver'?taps+1:0;if(taps===5){taps=0;debug()}});
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
   if(b.id==='add')return add();
@@ -598,16 +649,16 @@ document.addEventListener('click',e=>{
   if(D.del)return del(D.del,D.id);
   if(D.sure){const y=$('panel').scrollTop;S.sure=D.sure;draw();$('panel').scrollTop=y;return}
   if(b.id==='me')return user?setup():go('signin',{id:null});
+  if(D.name)return pickName(+D.name);
   if(D.go){const m=MARKS[D.go];return map.setView([m[1],m[2]],16)}
   if(b.id==='find')return locate();
-  ({add,newroom,post,undo,backup,later:()=>{setPref('later',Date.now()+864e5);draw()},skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),none:()=>go('form'),differs:()=>{S.draft.differs=true;save()},
+  ({add,newroom,post,undo,backup,later:()=>{setPref('later',Date.now()+864e5);draw()},skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),differs:()=>{S.draft.differs=true;save()},
     domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
     signout:async()=>{await store.signOut();user=null;await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
-    debug:async()=>{const t=['Libang '+VERSION,'Account: '+(user?.username?'signed in'+(user.admin?' (admin)':''):user?'no username yet':'signed out'),'Places: '+spots.length+', CRs: '+rooms.length+', ratings: '+revs.length+', photos: '+pics.length,'Look: '+pref('theme','auto')+', photos: '+pref('photos','ask'),'GPS: '+(me?'on, accurate to '+Math.round(me.acc)+' m':'off'),'Screen: '+innerWidth+'x'+innerHeight,navigator.userAgent,'Errors: '+(errors.join(' | ')||'none')].join('\n');
-      try{await navigator.clipboard.writeText(t);say('Debug info copied. Paste it to Claude with what went wrong.')}catch{say(t)}},
+    debug,
 back:()=>go('list',{id:null,room:null}),clear:()=>{$('q').value='';go('list',{q:'',fil:[]})},
     cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
-    here:()=>{const c=map.getCenter().wrap();const draft={...blank,isNew:true,newRoom:true,lat:+c.lat.toFixed(6),lng:+c.lng.toFixed(6)};go(around(draft,100).length?'near':'form',{draft})}
+    here
   })[D.act]?.();
 });
 // Tap a photo to see it full screen.
@@ -621,7 +672,7 @@ document.addEventListener('submit',e=>{e.preventDefault();({pform:saveProfile,ef
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='q'){S.q=t.value;$('body').innerHTML=list();drawPins();return}
-  if(t.id==='xy'){const m=t.value.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);if(m){onMap(+m[1],+m[2])?(say(''),map.setView([+m[1],+m[2]],17)):say('Those coordinates don’t look right.')}return}
+  if(t.id==='xy'){const m=t.value.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);if(m){onMap(+m[1],+m[2])?(say(''),map.setView([+m[1],+m[2]],18)):say('Those coordinates don’t look right.')}return}
   if(t.name?.startsWith('set-')){setPref(t.name.slice(4),t.value);theme();return}
   if(S.view==='edit'){if(t.id==='ename')S.ed.name=t.value;if(t.id==='eplace')S.ed.place=t.value;if(/^e(type|layout|urinals)$/.test(t.name)){S.ed[t.name.slice(1)]=t.value;$('ubox').hidden=!canUrinal(S.ed.type,S.ed.layout)}return}
   if(S.view==='photo'){if(t.name==='anon')S.pic.anon=t.value==='1';return}
