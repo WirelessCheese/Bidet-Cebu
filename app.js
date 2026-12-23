@@ -7,7 +7,7 @@ const ACCESS={free:'Free for anyone',customer:'Customers only',paid:'Pay to use'
 const RATE=[['pressure','Water pressure','Trickle','Power wash'],['clean','Cleanliness','Avoid','Spotless'],['cond','Bidet condition','Broken or leaking','Like new']];
 const TICK=[['soap','Soap'],['tissue','Tissue'],['lock','Door locks'],['pwd','PWD friendly']];
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free']];
-const VERSION='0.2';
+const VERSION='0.3';
 let uid=null,geo=[],me=null,watch=null,follow=false,errors=[],spots=[],revs=[],busy=false,ready=false;
 let S={view:'list',id:null,q:'',fil:[],near:false,draft:null};
 
@@ -124,11 +124,20 @@ const go=(v,o)=>{S={...S,sure:false,...o,view:v};say('');draw();$('panel').scrol
 function open(id){const s=spots.find(x=>x.id===id);go('detail',{id});if(s)map.setView([s.lat,s.lng],Math.max(map.getZoom(),14))}
 const add=()=>go('place',{id:null});
 const blank={name:'',note:'',kind:'',pressure:null,clean:null,cond:null,access:'free',fee:'',room:'',text:''};
+function why(e){
+  const m=String(e?.message||e);
+  if(/fetch|network|load failed/i.test(m))return'That didn’t save. Check your internet and try again.';
+  if(/anonymous/i.test(m))return'That didn’t save because anonymous sign-ins are turned off in Supabase.';
+  if(e?.status===429||/rate limit/i.test(m))return'Too many new people on this connection right now. Try again later or switch to mobile data.';
+  return'That didn’t save: '+m+'.';
+}
 async function save(){
   const d=S.draft;if(busy)return;
   if(d.isNew&&!d.name.trim()){say('Give the place a name so others can find it.');return}
   if(!d.kind){say('Choose what you wash with there.');return}
   const miss=RATE.find(([k])=>(k==='clean'||hosed(d.kind))&&!d[k]);if(miss){say('Add a score for '+miss[1].toLowerCase()+'.');return}
+  const fee=String(d.fee??'').trim();
+  if(d.access==='paid'&&fee&&!(/^\d+$/.test(fee)&&+fee<=999)){say('The fee must be a whole number from 0 to 999 pesos.');return}
   busy=true;$('save').disabled=true;$('save').textContent='Saving…';
   const id=d.isNew?(d.id||(d.id=(crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16))))):S.id,at=Date.now();
   const r={spot:id,kind:d.kind,clean:d.clean,pressure:null,cond:null,fee:null,access:d.access,room:d.room,text:d.text.trim()};
@@ -138,11 +147,16 @@ async function save(){
   try{
     uid=await store.signIn();r.by=uid;
     if(d.isNew)await store.saveSpot({id,name:d.name.trim(),note:d.note.trim(),lat:d.lat,lng:d.lng,by:uid});
-    await store.saveReview(r);r.at=at;
+    try{await store.saveReview(r)}catch(e){
+      // Don't leave a new place on the map without its rating.
+      if(d.isNew)await store.deleteSpot(id).catch(x=>oops('undo',x));
+      throw e;
+    }
+    r.at=at;
     if(d.isNew&&!spots.some(s=>s.id===id))spots.push({id,name:d.name.trim(),note:d.note.trim(),lat:d.lat,lng:d.lng,by:uid,at});
     revs=revs.filter(x=>!(x.spot===id&&x.by===uid)).concat(r);
     S.draft=null;S.q='';$('q').value='';S.fil=[];busy=false;go('detail',{id});map.invalidateSize();map.setView([d.lat??map.getCenter().lat,d.lng??map.getCenter().lng],14);
-  }catch(e){oops('save',e);busy=false;$('save').disabled=false;$('save').textContent='Save rating';say('That didn’t save. Check your internet and try again. Your answers are still here.')}
+  }catch(e){oops('save',e);busy=false;$('save').disabled=false;$('save').textContent='Save rating';say(why(e)+' Your answers are still here.')}
 }
 async function del(){
   if(busy)return;busy=true;const id=S.id;
