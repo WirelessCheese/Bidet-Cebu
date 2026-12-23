@@ -197,3 +197,5 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 @media(min-width:680px){#sheet{flex-direction:column}#up{align-self:flex-start;margin:4px 20px 6px}}
 
 .wait{opacity:.8!important}.wait::after{content:"…";display:inline-block;overflow:hidden;vertical-align:bottom;width:1.1em;text-align:start;animation:dots 1s steps(4) infinite}@keyframes dots{from{width:0}}
+
+#names .chips+b{margin-top:14px}
