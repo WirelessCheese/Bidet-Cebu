@@ -159,3 +159,4 @@ input:focus,select:focus,textarea:focus{border-color:var(--main);outline:0}::pla
   #find{left:44px;bottom:16px}
 }
 .drops :is(svg,span){pointer-events:none}
+@media(max-width:679px){.top:has(#me:not(.pic))~#tools #q{right:106px}}
