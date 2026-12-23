@@ -17,7 +17,7 @@ const REASON={photo:{nude:'Nudity or sexual',gore:'Blood or gore',person:'Shows 
   review:{words:'Flagged by the word filter',spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.9';
+const VERSION='0.10.2';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -432,11 +432,41 @@ function settings(){
   return`<button data-act="back">Back to the list</button><h2 class="t" style="margin-top:12px">Settings</h2><form>
 <fieldset><legend>Look</legend>${seg('theme',{auto:'Auto',light:'Light',dark:'Dark'},'auto')}<div class="ends"><span>Auto follows your device.</span></div></fieldset>
 <fieldset><legend>Toilet photos</legend>${seg('photos',{ask:'Ask first',always:'Always show',never:'Never show'},'ask')}</fieldset></form>
-<p><small>These are saved on this device only.</small></p>`;
+<p><small>These are saved on this device only.</small></p>${asApp()?'':'<h3>Use it like an app</h3><button data-act="installhelp">Put Libang on your home screen</button>'}`;
+}
+/* putting Libang on the home screen */
+const UA=navigator.userAgent,isIOS=/iPhone|iPad|iPod/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
+// Browsers inside chat apps can't install anything, and Google won't let people sign in there.
+const chatApp=(UA.match(/Messenger|MessengerForiOS|FBAN|FBAV|Instagram|BytedanceWebview|musical_ly|TikTok|Viber|Line\//)||[])[0];
+const insideName=!chatApp?'':/Mess/.test(chatApp)||/MessengerForiOS|Orca/.test(UA)?'Messenger':/FBA/.test(chatApp)?'Facebook':/Insta/.test(chatApp)?'Instagram':/Byte|musical|Tik/.test(chatApp)?'TikTok':/Viber/.test(chatApp)?'Viber':'another app';
+const asApp=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
+let offer=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;if(S.view==='install')draw()});
+addEventListener('appinstalled',()=>{offer=null;if(S.view==='install')draw();say('Libang is installed. Look for it with your other apps.')});
+const gi=d=>`<svg class="gi" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
+const G={share:gi('<path d="M12 15V3m0 0L8 7m4-4 4 4M7 11H5v10h14V11h-2"/>'),dots:gi('<path stroke-width="4" d="M5 12h.01M12 12h.01M19 12h.01"/>'),vdots:gi('<path stroke-width="4" d="M12 5v.01M12 12v.01M12 19v.01"/>'),lines:gi('<path d="M4 7h16M4 12h16M4 17h16"/>'),down:gi('<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>'),page:gi('<path d="M4 7h16M4 12h16M4 17h10"/>'),more:gi('<path d="m5 9 7 7 7-7"/>'),plus:gi('<path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM12 8v8m-4-4h8"/>')};
+const HOW={
+  iphone:['iPhone',[['Safari',[`Tap ${G.page} at the left of the address bar. On some iPhones it’s ${G.dots} instead.`,`Tap ${G.share} <b>Share</b>. Older iPhones show this button right away, so start here.`,`Tap ${G.more} <b>View More</b>, or scroll down if you don’t see it.`,`Tap ${G.plus} <b>Add to Home Screen</b>.`,'Leave <b>Open as Web App</b> on, then tap <b>Add</b>.']],
+    ['Chrome',[`Tap ${G.share} in the address bar.`,`Tap ${G.more} <b>View More</b> or scroll down.`,`Tap ${G.plus} <b>Add to Home Screen</b>, then <b>Add</b>.`]]],'The app starts signed out, even if you’re signed in on Safari. Sign in once inside it.'],
+  android:['Android',[['Chrome',[`Tap ${G.vdots} at the top right.`,'Tap <b>Add to Home screen</b>.','Tap <b>Install</b>.']],
+    ['Samsung Internet',[`Tap ${G.down} in the address bar, then <b>Install</b>.`,`No icon there? Tap ${G.lines} at the bottom right, then <b>Add page to</b>, then <b>Home screen</b>.`]],
+    ['Other browsers',[`Open the menu and look for <b>Install</b>, <b>Add to Home screen</b> or <b>Add to</b>. This includes Huawei Browser, Opera and Firefox.`,'Not there? Open Libang in Chrome.']]],''],
+  computer:['Computer',[['Chrome or Edge, on Windows, Mac or Chromebook',[`Click ${G.down} <b>Install</b> at the right end of the address bar.`,'Click <b>Install</b> again to confirm.']],
+    ['Safari on Mac',['In the menu bar, click <b>File</b>.','Click <b>Add to Dock</b>. This needs macOS Sonoma or newer.']],
+    ['Opera, Opera GX or Firefox',['Bookmark Libang instead, or open it in Chrome or Edge to install it.']]],'Your phone is more accurate at finding where you are.'],
+};
+const outside=()=>chatApp?`<div class="card"><b>First, open Libang in ${isIOS?'Safari':'Chrome'}</b><p>You’re inside ${insideName} right now. ${S.view==='signin'?'Google doesn’t allow signing in from here.':'It can’t add apps to your phone.'} Tap its menu ${G.dots} and choose <b>Open in browser</b>, or copy the link and paste it in ${isIOS?'Safari':'Chrome'}.</p><div class="acts"><button data-act="copylink">Copy link</button></div></div>`:'';
+function install(){
+  const now=S.os||(isIOS?'iphone':/Android|HarmonyOS|OpenHarmony/i.test(UA)?'android':'computer'),[,ways,note]=HOW[now];
+  if(asApp())return'<button data-act="back">Back to the list</button><h2 class="t">You’re all set</h2><p>You’re using Libang as an app already.</p>';
+  return`<button data-act="back">Back to the list</button><h2 class="t">Put Libang on your home screen</h2><p>It opens full screen like an app. It’s free, takes almost no space, and updates by itself.</p>
+${outside()}${offer?'<button class="go wide" data-act="install">Install Libang</button><p><small>Or follow the steps below.</small></p>':''}
+<div class="seg os" role="group" aria-label="Your device">${Object.entries(HOW).map(([k,[n]])=>`<button data-os="${k}" aria-pressed="${k===now}">${n}</button>`).join('')}</div>
+${ways.map(([n,steps])=>`<h3>${n}</h3>${steps.length>1?`<ol class="steps">${steps.map(x=>`<li><span>${x}</span></li>`).join('')}</ol>`:`<p>${steps[0]}</p>`}`).join('')}${note?`<p class="card">${note}</p>`:''}`;
 }
 // A delete button that asks once more before doing anything.
 const ask=(kind,id,label,yes)=>S.sure===kind+id?`<span class="acts"><button class="bad" data-del="${kind}" data-id="${esc(id)}">${yes}</button><button data-act="keep">Cancel</button></span>`:`<button class="bad" data-sure="${esc(kind+id)}">${label}</button>`;
-function signin(){return`<div class="empty"><h2>Sign in to add or rate</h2><p>Browsing stays open to everyone. You’ll pick a username next, so your real name never shows.</p>
+function signin(){return`<div class="empty"><h2>Sign in to add or rate</h2><p>Browsing stays open to everyone. You’ll pick a username next, so your real name never shows.</p>${outside()}
 <div class="stack"><button class="go" data-with="google">Continue with Google</button><button class="go" data-with="github">Continue with GitHub</button><button data-act="cancel">Not now</button></div>
 <p style="margin-top:16px"><small>We use your account only to sign you in, and other users never see your email. <a href="privacy.html">Privacy policy</a></small></p></div>`}
 function account(){
@@ -478,7 +508,7 @@ ${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(
 function draw(){
   const v=S.view;document.body.dataset.view=v;document.body.classList.toggle('placing',v==='place');document.body.classList.toggle('rating',!['list','detail','room','place'].includes(v));
   $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;$('me').innerHTML=user?.username?face(user.avatar,user.username,34)+(reps.length?'<i class="dot"></i>':''):'Sign in';$('me').className=user?.username?'pic':'';$('me').setAttribute('aria-label',user?.username?'Your account':'Sign in');$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';
-  chips();$('body').innerHTML=(v==='list'?nag():'')+{list,detail,room,place,pick,same,form,person,photo,report,reports,bans,edit,merge,settings,signin,account}[v]()+(v==='list'?`<div class="foot"><small id="ver">Version ${VERSION}</small><button data-act="settings">Settings</button>${user?.admin?'<button data-act="debug">Copy debug info</button>':''}<a href="privacy.html">Privacy</a></div>`:'');drawPins();
+  chips();$('body').innerHTML=(v==='list'?nag():'')+{list,detail,room,place,pick,same,form,person,photo,report,reports,bans,edit,merge,settings,install,signin,account}[v]()+(v==='list'?`<div class="foot"><small id="ver">Version ${VERSION}</small><button data-act="settings">Settings</button>${asApp()?'':'<button data-act="installhelp">Get the app</button>'}${user?.admin?'<button data-act="debug">Copy debug info</button>':''}<a href="privacy.html">Privacy</a></div>`:'');drawPins();
   // The way back sits beside the handle, outside the part that scrolls.
   const old=$('body').firstElementChild,up=$('up'),has=old?.matches('button')&&/^Back/.test(old.textContent);
   for(const x of Object.keys(up.dataset))delete up.dataset[x];
@@ -683,6 +713,7 @@ document.addEventListener('click',e=>{
     if(D.show){open1.add(D.show);shut.delete(D.show)}else{open1.delete(D.hide);shut.add(D.hide)}
     const y=$('panel').scrollTop;draw();$('panel').scrollTop=y;return;
   }
+  if(D.os){S.os=D.os;return draw()}
   if(D.move){const x=spots.find(x=>x.id===D.move);best=picked=null;go('place',{room:null,draft:null,mv:x.id});map.setView([x.lat,x.lng],18,{animate:false});return}
   if(D.clear){peek.add(D.clear);const y=$('panel').scrollTop;draw();$('panel').scrollTop=y;return}
   if(D.unblock)return act(()=>store.unblock(D.unblock),()=>openBans('Unblocked. They can post again.'),'unblock');
@@ -704,7 +735,8 @@ document.addEventListener('click',e=>{
   if(D.go){const m=MARKS[D.go];return map.setView([m[1],m[2]],16)}
   if(b.id==='find')return locate();
   ({add,newroom,post,undo,backup,later:()=>{setPref('later',Date.now()+864e5);draw()},skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),differs:()=>{S.draft.differs=true;save()},
-    bans:()=>openBans(),domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
+    bans:()=>openBans(),installhelp:()=>go('install',{os:null}),install:async()=>{const o=offer;offer=null;await o?.prompt();draw()},
+    copylink:async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);say('Link copied. Paste it in '+(isIOS?'Safari.':'Chrome.'))}catch{say(u)}},domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
     signout:async()=>{await store.signOut();user=null;await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug,
 back:()=>go('list',{id:null,room:null}),clear:()=>{$('q').value='';go('list',{q:'',fil:[]})},

@@ -203,3 +203,14 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 .ph.off{height:110px;color:var(--soft);font-weight:700;text-align:center;border-radius:20px}.fog .ph{overflow:hidden}.fog .ph img{filter:blur(26px);pointer-events:none}
 
 .whys{margin:8px 0 4px}.whys .hot{background:var(--hot);color:light-dark(#fff,#2a0d06)}.rev .whys span:not(.hot){background:var(--bg)}.ph.off{text-align:center}
+
+/* home screen help */
+.gi{vertical-align:-5px;margin:0 1px}.wide{width:100%}.os{margin:14px 0 4px}.os button[aria-pressed=true]{background:var(--main);color:var(--on)}.os button{padding-inline:8px}
+.steps{list-style:none;counter-reset:s;padding:0;margin:8px 0 0;display:grid;gap:8px}.steps li{counter-increment:s;display:flex;gap:12px;background:var(--fill);border-radius:20px;padding:12px 14px}.steps li::before{content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:var(--main);color:var(--on);display:grid;place-items:center;font:700 16px/1 "Baloo 2",Nunito,sans-serif}
+.steps+.card{margin-top:16px}
+/* As an installed app, iPhones blur the strip under the clock, so keep everything clear of it. */
+@media(display-mode:standalone) and (max-width:679px){
+  .top{top:22px}#q{top:26px}#chips{top:86px}
+  body[data-sheet=full] #sheet{height:calc(100% - 86px)}body[data-sheet=full][data-view=list] #sheet{height:calc(100% - 140px)}body.rating #sheet,body.rating[data-sheet=full] #sheet{height:100%}
+  body.rating #up{top:20px}body.rating #panel{padding-top:32px}body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:72px;padding-top:4px}
+}
