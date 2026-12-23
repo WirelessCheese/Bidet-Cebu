@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bidet Cebu setup</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css?v=0.5">
+<style>
+html,body{height:auto}body{display:block;overflow:auto;padding:20px 16px 60px;max-width:680px;margin:auto}
+h1{font-size:30px}h2{font-size:23px;margin:34px 0 8px}ol{padding-left:22px}li{margin:8px 0}a{color:var(--main);font-weight:600}
+.c{display:flex;gap:8px;align-items:center;margin:8px 0}.c code{flex:1;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px}.c button{flex:none}
+</style>
+</head>
+<body>
+<h1>Version 0.5 setup</h1>
+<p>Do these in order. Nothing on this page is secret, but the <b>client secrets</b> you make are: paste them only into Supabase.</p>
+
+<h2>1. Update the database</h2>
+<ol><li>Tap the button to copy the script.</li><li>Open the <a data-sb="sql/new" target="_blank" rel="noopener">SQL Editor</a>, paste it all and tap Run once.</li></ol>
+<button class="go" id="sql" disabled>Loading script…</button>
+
+<h2>2. Site address</h2>
+<p>Open <a data-sb="auth/url-configuration" target="_blank" rel="noopener">URL Configuration</a>. Put this in <b>Site URL</b>, and also add it under <b>Redirect URLs</b>. Save.</p>
+<div class="c"><code id="site"></code><button data-copy="site">Copy</button></div>
+
+<h2>3. GitHub sign-in</h2>
+<ol><li>Open <a href="https://github.com/settings/applications/new" target="_blank" rel="noopener">New OAuth app</a>. Name it Bidet Cebu.</li>
+<li>Homepage URL: the site address from step 2.</li><li>Authorization callback URL:<div class="c"><code id="cb"></code><button data-copy="cb">Copy</button></div></li>
+<li>Leave Device Flow off, tap Register application, then Generate a new client secret.</li>
+<li>In Supabase, open <a data-sb="auth/providers" target="_blank" rel="noopener">Sign In / Providers</a>, expand GitHub, turn it on, paste the Client ID and Client secret, and Save.</li></ol>
+
+<h2>4. Google sign-in</h2>
+<ol><li>Open the <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Google Auth Platform</a>, create a project called Bidet Cebu, and tap Get started if you see it. Choose <b>External</b> for the audience.</li>
+<li>Under Clients, create a client. Type: <b>Web application</b>.</li>
+<li>Authorized JavaScript origins:<div class="c"><code id="origin"></code><button data-copy="origin">Copy</button></div></li>
+<li>Authorized redirect URIs:<div class="c"><code id="cb2"></code><button data-copy="cb2">Copy</button></div></li>
+<li>Copy the Client ID and Client secret into Supabase, under Google on the same providers page. Turn it on and Save.</li>
+<li>Back in Google, under Audience, tap <b>Publish app</b> if it says Testing. Otherwise only test users you list can sign in.</li></ol>
+
+<h2>5. Make yourself admin</h2>
+<ol><li>Open <a href="./">the site</a>, sign in and pick a username.</li><li>Type that username here, copy, and run it in the <a data-sb="sql/new" target="_blank" rel="noopener">SQL Editor</a>. Then reload the site.</li></ol>
+<div class="c"><input type="text" id="name" placeholder="Your username" aria-label="Your username" autocapitalize="none" autocorrect="off" maxlength="20"><button class="go" id="admin">Copy</button></div>
+
+<h2>6. Close the old way in</h2>
+<p>On <a data-sb="auth/providers" target="_blank" rel="noopener">Sign In / Providers</a>, turn <b>Allow anonymous sign-ins</b> off. Accounts replace it.</p>
+
+<script src="config.js?v=0.5"></script>
+<script>
+const $ = i => document.getElementById(i);
+const ref = new URL(CONFIG.supabaseUrl).hostname.split('.')[0];
+$('site').textContent = location.origin + location.pathname.replace(/[^/]*$/, '');
+$('origin').textContent = location.origin;
+$('cb').textContent = $('cb2').textContent = CONFIG.supabaseUrl + '/auth/v1/callback';
+document.querySelectorAll('[data-sb]').forEach(a => { a.href = 'https://supabase.com/dashboard/project/' + ref + '/' + a.dataset.sb; });
+async function copy(button, text) {
+  const old = button.dataset.label ||= button.textContent;
+  try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; } catch { button.textContent = 'Couldn’t copy'; }
+  setTimeout(() => { button.textContent = old; }, 1600);
+}
+document.querySelectorAll('[data-copy]').forEach(b => { b.onclick = () => copy(b, $(b.dataset.copy).textContent); });
+$('admin').onclick = () => {
+  const n = $('name').value.trim();
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(n)) { $('name').focus(); return; }
+  copy($('admin'), `insert into public.admins (id) select id from public.profiles where lower(username) = lower('${n}') returning id;`);
+};
+fetch('upgrade-0.5.sql?v=0.5').then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => {
+  $('sql').disabled = false; $('sql').textContent = 'Copy the database script'; $('sql').onclick = () => copy($('sql'), t);
+}).catch(() => { $('sql').textContent = 'upgrade-0.5.sql is missing. Upload it first.'; });
+</script>
+</body>
+</html>

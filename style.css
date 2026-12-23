@@ -51,3 +51,10 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0;margin-bot
 #find[aria-pressed=true]{background:var(--main);color:var(--on)}
 .foot{margin-top:22px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 .near{margin:12px 0 0}.near button{margin:6px 6px 0 0}
+
+#me{white-space:nowrap;padding-inline:12px}#me.pic{border:0;padding:5px;background:none;min-width:44px}.face{display:block;flex:none}
+#add{white-space:nowrap}@media(max-width:400px){.top h1{font-size:21px}.top{gap:8px;padding-inline:12px}.top button{padding-inline:10px}}
+.by{display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap}.rev .by small{display:inline}.rev>button,.rev>.acts{margin:8px 0 0}
+.stack{display:grid;gap:10px}.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick label{position:relative;padding:4px;border:3px solid transparent;border-radius:50%;cursor:pointer}.pick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.pick label:has(>input:checked){border-color:var(--main)}.pick label:has(>input:focus-visible){outline:3px solid var(--hot)}.tint{display:block;width:36px;height:36px;border-radius:50%}

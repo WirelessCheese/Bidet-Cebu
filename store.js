@@ -1,45 +1,32 @@
-// Where pins and ratings are kept: this browser (no config) or Supabase (config filled in).
-// Both have the same functions, so app.js doesn't care which is used.
-function localStore() {
-  const KEY = 'bidet-cebu';
-  const read = () => JSON.parse(localStorage.getItem(KEY) || '{"spots":[],"reviews":[]}');
-  const write = d => localStorage.setItem(KEY, JSON.stringify(d));
-  return {
-    mode: 'this device only',
-    uid: async () => 'me',
-    signIn: async () => 'me',
-    load: async () => read(),
-    saveSpot: async s => { const d = read(); d.spots = d.spots.filter(x => x.id !== s.id).concat({ ...s, at: Date.now() }); write(d); },
-    saveReview: async r => { const d = read(); d.reviews = d.reviews.filter(x => !(x.spot === r.spot && x.by === r.by)).concat({ ...r, at: Date.now() }); write(d); },
-    deleteSpot: async id => { const d = read(); write({ spots: d.spots.filter(s => s.id !== id), reviews: d.reviews.filter(r => r.spot !== id) }); },
-  };
-}
-
-function cloudStore(url, key) {
-  const sb = supabase.createClient(url, key);
+// Everything that talks to Supabase. app.js only uses the functions returned here.
+const store = (() => {
+  if (!CONFIG.supabaseUrl || !CONFIG.supabaseKey) throw new Error('config.js is missing the Supabase settings');
+  const sb = supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, { auth: { flowType: 'pkce' } });
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   // Supabase returns at most 1,000 rows at a time, so read page by page.
-  const all = async (table, ...order) => {
+  const all = async fn => {
     const out = [];
     for (let from = 0; ; from += 1000) {
-      let q = sb.from(table).select('*');
-      for (const c of order) q = q.order(c);
-      const rows = ok(await q.range(from, from + 999));
+      const rows = ok(await sb.rpc(fn).range(from, from + 999));
       out.push(...rows.map(r => ({ ...r, at: Date.parse(r.at) })));
       if (rows.length < 1000) return out;
     }
   };
-  const uid = async () => (await sb.auth.getSession()).data.session?.user.id ?? null;
   return {
-    mode: 'shared database',
-    uid,
-    // An account without a name is made the first time someone saves, not when they just look.
-    signIn: async () => (await uid()) ?? ok(await sb.auth.signInAnonymously()).user.id,
-    load: async () => { const [spots, reviews] = await Promise.all([all('spots', 'id'), all('reviews', 'spot', 'by')]); return { spots, reviews }; },
-    saveSpot: async s => { ok(await sb.from('spots').upsert(s)); },
-    saveReview: async r => { ok(await sb.from('reviews').upsert(r)); },
-    deleteSpot: async id => { if (!ok(await sb.from('spots').delete().eq('id', id).select('id')).length) throw new Error('Not allowed to delete this place'); },
+    // null = signed out, {} = signed in without a username yet, otherwise { username, avatar, admin }
+    me: async () => {
+      const user = (await sb.auth.getSession()).data.session?.user;
+      // Version 0.4 made nameless accounts. Those count as signed out now.
+      if (!user || user.is_anonymous) return null;
+      return ok(await sb.rpc('my_profile'))[0] ?? {};
+    },
+    signIn: async provider => ok(await sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } })),
+    signOut: async () => { await sb.auth.signOut({ scope: 'local' }); },
+    load: async () => { const [spots, reviews] = await Promise.all([all('list_spots'), all('list_reviews')]); return { spots, reviews }; },
+    saveProfile: async (username, avatar) => { ok(await sb.rpc('save_profile', { new_username: username, new_avatar: avatar })); },
+    saveRating: async (rating, spot) => { ok(await sb.rpc('save_rating', { rating, spot_data: spot })); },
+    deleteSpot: async id => { ok(await sb.rpc('delete_spot', { target: id })); },
+    deleteReview: async id => { ok(await sb.rpc('delete_review', { target: id })); },
+    deleteAccount: async () => { ok(await sb.rpc('delete_account')); await sb.auth.signOut({ scope: 'local' }); },
   };
-}
-
-const store = CONFIG.supabaseUrl && CONFIG.supabaseKey ? cloudStore(CONFIG.supabaseUrl, CONFIG.supabaseKey) : localStore();
+})();
