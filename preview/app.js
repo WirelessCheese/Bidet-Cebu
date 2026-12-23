@@ -17,7 +17,7 @@ const REASON={photo:{gross:'Gross or inappropriate',person:'Shows a person',wron
   review:{spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.8.6';
+const VERSION='0.8.7';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -437,6 +437,8 @@ function draw(){
   const v=S.view;document.body.dataset.view=v;document.body.classList.toggle('placing',v==='place');document.body.classList.toggle('rating',!['list','detail','room','place'].includes(v));
   $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;$('me').innerHTML=user?.username?face(user.avatar,user.username,34)+(reps.length?'<i class="dot"></i>':''):'Sign in';$('me').className=user?.username?'pic':'';$('me').setAttribute('aria-label',user?.username?'Your account':'Sign in');$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';
   chips();$('body').innerHTML=(v==='list'?nag():'')+{list,detail,room,place,near,pick,same,form,person,photo,report,reports,edit,merge,settings,signin,account}[v]()+(v==='list'?`<div class="foot"><small>Version ${VERSION}</small><button data-act="settings">Settings</button><button data-act="debug">Copy debug info</button><a href="privacy.html">Privacy</a></div>`:'');drawPins();
+  // Keep the way back in view while the page scrolls.
+  const up=$('body').firstElementChild;if(up?.matches('button')&&/^Back/.test(up.textContent)){const bar=document.createElement('div');bar.className='stay';up.before(bar);bar.append(up)}
   document.querySelectorAll('[data-load]').forEach(x=>eye.observe(x));spotName();
 }
 const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,...o,view:v};say('');draw();$('panel').scrollTop=0;enter()};
