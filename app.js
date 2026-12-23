@@ -7,8 +7,8 @@ const ACCESS={free:'Free for anyone',customer:'Customers only',paid:'Pay to use'
 const RATE=[['pressure','Water pressure','Trickle','Power wash'],['clean','Cleanliness','Avoid','Spotless'],['cond','Bidet condition','Broken or leaking','Like new']];
 const TICK=[['soap','Soap'],['tissue','Tissue'],['lock','Door locks'],['pwd','PWD friendly']];
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free']];
-const VERSION='0.3';
-let uid=null,geo=[],me=null,watch=null,follow=false,errors=[],spots=[],revs=[],busy=false,ready=false;
+const VERSION='0.4';
+let uid=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],revs=[],busy=false,ready=false;
 let S={view:'list',id:null,q:'',fil:[],near:false,draft:null};
 
 const hosed=k=>k==='spray'||k==='built';
@@ -48,25 +48,36 @@ function drawPins(){
 /* GPS */
 function locate(){
   if(!navigator.geolocation)return say('This browser can’t share your location.');
-  follow=true;$('find').textContent='Finding you…';
-  if(me)return found();
-  if(watch!=null)return;
+  // Phones start with a rough guess and improve, so read for up to 12 seconds and keep the best.
+  follow=true;best=null;$('find').textContent='Finding you…';
+  if(S.view==='place')$('acc').textContent='Finding you. Hold still for a few seconds…';
+  clearTimeout(timer);timer=setTimeout(()=>{if(best)settle()},12000);
+  if(watch!=null)navigator.geolocation.clearWatch(watch);
   watch=navigator.geolocation.watchPosition(p=>{
-    me={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};
+    const now={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};
+    if(follow&&best&&now.acc>=best.acc)return;
+    me=now;
     dot.clearLayers();
     L.circle([me.lat,me.lng],{radius:me.acc,color:'#1769e0',weight:1,fillOpacity:.12,interactive:false}).addTo(dot);
     L.circleMarker([me.lat,me.lng],{radius:8,color:'#fff',weight:3,fillColor:'#1769e0',fillOpacity:1,interactive:false}).addTo(dot);
-    if(follow)found();
+    if(follow){best=now;found();if(now.acc<=5)settle()}
   },e=>{
-    oops('gps',e);if(e.code!==1&&me)return;
+    oops('gps',e);if(e.code!==1&&best)return;clearTimeout(timer);
     navigator.geolocation.clearWatch(watch);watch=null;follow=false;S.near=false;$('find').textContent='Find me';chips();
     say(e.code===1?'Location is blocked for this site. Allow it in your browser’s site settings, and check that location is on for your phone.':'Couldn’t get your location. Move near a window or outside, then try again.');
-  },{enableHighAccuracy:true,timeout:20000,maximumAge:10000});
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
 }
 function found(){
-  follow=false;$('find').textContent='Find me';say('');map.setView([me.lat,me.lng],S.view==='place'?19:16);
-  if(S.view==='place')$('acc').textContent='GPS is accurate to about '+Math.round(me.acc)+' m right now. Move the map if the pin is off.';else fresh();
+  say('');map.setView([me.lat,me.lng],S.view==='place'?19:16,{animate:false});
+  if(S.view==='place')$('acc').textContent='Accurate to about '+Math.round(me.acc)+' m. Still improving, hold still…';else fresh();
 }
+function settle(){
+  if(!follow)return;
+  follow=false;clearTimeout(timer);$('find').textContent='Find me';
+  if(S.view==='place'&&best)$('acc').textContent='Accurate to about '+Math.round(best.acc)+' m. '+(best.acc>25?'That’s rough. Go near a window or outside and try again, or move the map yourself.':'Move the map if the pin is off.');
+}
+// Moving the map yourself always wins over GPS.
+map.on('dragstart',settle);
 /* list */
 function shown(){
   const q=S.q.trim().toLowerCase(),f=S.fil;
@@ -120,7 +131,7 @@ function draw(){
   $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=v==='place'||v==='form';$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=v!=='place';$('find').hidden=v==='place';
   chips();$('body').innerHTML={list,detail,place,form}[v]()+(v==='list'?`<div class="foot"><small>Version ${VERSION} · saved on: ${store.mode}</small><button data-act="debug">Copy debug info</button></div>`:'');drawPins();spotName();
 }
-const go=(v,o)=>{S={...S,sure:false,...o,view:v};say('');draw();$('panel').scrollTop=0};
+const go=(v,o)=>{settle();S={...S,sure:false,...o,view:v};say('');draw();$('panel').scrollTop=0};
 function open(id){const s=spots.find(x=>x.id===id);go('detail',{id});if(s)map.setView([s.lat,s.lng],Math.max(map.getZoom(),14))}
 const add=()=>go('place',{id:null});
 const blank={name:'',note:'',kind:'',pressure:null,clean:null,cond:null,access:'free',fee:'',room:'',text:''};
