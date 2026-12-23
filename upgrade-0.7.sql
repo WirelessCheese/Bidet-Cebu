@@ -26,7 +26,7 @@ revoke all on public.vouches, public.changes from public, anon, authenticated;
 
 create function public.bump() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  update public.changes set n = n + 1;
+  update public.changes set n = n + 1 where one = true;
   return null;
 end $$;
 create trigger bump after insert or update or delete on public.spots for each statement execute function public.bump();
@@ -45,7 +45,7 @@ $$;
 create function public.photo_ready() returns void language plpgsql security definer set search_path = '' as $$
 begin
   perform public.member();
-  update public.changes set n = n + 1;
+  update public.changes set n = n + 1 where one = true;
 end $$;
 
 -- Vouches that count: from accounts at least a week old that have posted a rating, on ratings that aren't anonymous.
