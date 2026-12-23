@@ -17,7 +17,7 @@ const REASON={photo:{gross:'Gross or inappropriate',person:'Shows a person',wron
   review:{spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.8';
+const VERSION='0.8.2';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -357,7 +357,7 @@ ${map.getCenter().distanceTo(HOME)>60000?'':`<div class="chips" style="margin:10
 <label class="f">Or paste coordinates from Google Maps<input type="text" id="xy" inputmode="text" autocomplete="off" placeholder="10.3178, 123.9050"></label>
 <small>In Google Maps, press and hold on the building to see its coordinates.</small>
 <div class="acts"><button class="go" data-act="here">Use this spot</button><button data-act="cancel">Cancel</button></div>`}
-const DROP='<svg viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2C27 12 37 20 37 30a17 17 0 0 1-34 0C3 20 13 12 20 2z"/></svg>';
+const DROP='<svg width="52" height="62" viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2C27 12 37 20 37 30a17 17 0 0 1-34 0C3 20 13 12 20 2z"/></svg>';
 function form(){
   const d=S.draft,opt=(k,o)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${d[k]===v?' checked':''}>${n}</label>`).join('');
   const m=rooms.find(x=>x.id===d.room),s=spots.find(x=>x.id===d.spot);

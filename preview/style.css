@@ -120,7 +120,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--main);outline:0}::pla
 .sc::before{content:"";position:absolute;z-index:-1;left:6px;bottom:4px;width:42px;height:42px;background:var(--c);border-radius:2px 50% 50% 50%;transform:rotate(45deg)}
 /* rate with drops */
 .drops{gap:2px}.drops label{background:none!important;min-height:72px;padding:0;color:var(--soft)!important}
-.drops svg{grid-area:1/1;width:min(54px,100%);height:64px;fill:var(--fill);stroke:var(--line);stroke-width:2;transition:transform .18s}
+.drops svg{grid-area:1/1;display:block;flex:none;width:52px;height:62px;min-width:52px;fill:var(--fill);stroke:light-dark(#9fc6cf,#4d7480);stroke-width:2.5;transition:transform .18s}
 .drops span{grid-area:1/1;padding-top:14px;font:700 20px "Baloo 2",Nunito,sans-serif;z-index:1}
 .drops label:has(:checked) svg,.drops label:has(~label :checked) svg{fill:var(--main);stroke:var(--main)}
 .drops label:has(:checked),.drops label:has(~label :checked){color:var(--on)!important}.drops label:has(:checked) svg{transform:scale(1.13)}
