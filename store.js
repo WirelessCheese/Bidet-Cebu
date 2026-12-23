@@ -45,6 +45,11 @@ const store = (() => {
     profile: async name => (await call('get_profile', { name }))[0],
     setTrust: (name, choice) => call('set_trust', { name, choice }),
     backup: () => call('export_data'),
+    backupStatus: async () => (await call('backup_status'))[0] ?? null,
+    backupDone: () => call('backup_done'),
+    photoFile: async path => ok(await sb.storage.from('photos').download(path)),
+    putPhoto: async (path, blob) => ok(await sb.storage.from('photos').upload(path, blob, { contentType: blob.type })),
+    photoReady: () => call('photo_ready'),
     saveProfile: async (username, avatar) => { ok(await sb.rpc('save_profile', { new_username: username, new_avatar: avatar })); },
     // Returns the CR it was saved to. That can be an existing one if the new CR was already listed.
     saveRating: (rating, room, spot) => call('save_rating', { rating, room_data: room, spot_data: spot }),

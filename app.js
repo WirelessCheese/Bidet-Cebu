@@ -17,7 +17,7 @@ const REASON={photo:{gross:'Gross or inappropriate',person:'Shows a person',wron
   review:{spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.8.4';
+const VERSION='0.8.5';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -375,7 +375,7 @@ ${first?'<small>This shows on your ratings. You can still post any rating as ano
 <fieldset><legend>Color</legend><div class="pick">${TINT.map((t,i)=>`<label><input type="radio" name="tint" id="tint-${i}" value="${i}" aria-label="Color ${i+1}"${i==c?' checked':''}><span class="tint" style="background:${t}"></span></label>`).join('')}</div></fieldset>
 <div class="acts" style="margin:0"><button class="go" id="psave">${first?'Continue':'Save changes'}</button>${first?'':'<button type="button" data-act="back">Back</button>'}</div></form>
 <div class="acts" style="border-top:1px solid var(--line);padding-top:16px">${user?.admin?`<button class="${reps.length?'go':''}" data-act="reports">Reports (${reps.length})</button>`:''}${first?'':`<button data-user="${esc(user.username)}">View my profile</button>`}<button data-act="settings">Settings</button><button data-act="signout">Sign out</button>${first?'':ask('me','','Delete my account','Yes, delete my account and ratings')}</div>
-${user?.admin?'<p>You’re an admin. You can edit, merge or delete anything from its page. Tap a username to manage Trusted.</p><button data-act="backup">Download backup</button><p><small>Has every place, CR, rating and report, but not photo files or emails. It shows who wrote anonymous ratings, so keep it private.</small></p>':''}`;
+${user?.admin?'<p>You’re an admin. You can edit, merge or delete anything from its page. Tap a username to manage Trusted.</p><div class="card"><b>Backups</b><p>'+(kept?(kept.saved_at?'Last download: '+day(kept.saved_at):'No download yet')+'<br>'+(+kept.copies?'Automatic copies: '+kept.copies+', newest '+day(kept.latest):'No automatic copies yet'):'')+'</p><div class="acts"><button data-act="backup">Download backup</button><label class="btn"><input type="file" id="zipfile" accept=".zip,application/zip">Put photos back</label></div></div><p><small>The download has every place, CR, rating, report and photo, but no emails. It shows who wrote anonymous ratings, so keep it private.</small></p>':''}`;
 }
 function place(){return`<button class="go" data-act="mine" style="width:100%;margin-bottom:6px">Use my location</button><p id="acc" style="margin:0 0 12px"><small>Best when you’re standing at the CR.</small></p><h2 style="font-size:24px;margin-bottom:6px">Or move the map until the pin is on the CR</h2>
 ${map.getCenter().distanceTo(HOME)>60000?'':`<div class="chips" style="margin:10px 0">${MARKS.map((m,i)=>`<button data-go="${i}">${esc(m[0])}</button>`).join('')}</div>`}
@@ -402,7 +402,7 @@ ${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(
 function draw(){
   const v=S.view;document.body.dataset.view=v;document.body.classList.toggle('placing',v==='place');document.body.classList.toggle('rating',!['list','detail','room','place'].includes(v));
   $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;$('me').innerHTML=user?.username?face(user.avatar,user.username,34)+(reps.length?'<i class="dot"></i>':''):'Sign in';$('me').className=user?.username?'pic':'';$('me').setAttribute('aria-label',user?.username?'Your account':'Sign in');$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';
-  chips();$('body').innerHTML={list,detail,room,place,near,pick,same,form,person,photo,report,reports,edit,merge,settings,signin,account}[v]()+(v==='list'?`<div class="foot"><small>Version ${VERSION}</small><button data-act="settings">Settings</button><button data-act="debug">Copy debug info</button><a href="privacy.html">Privacy</a></div>`:'');drawPins();
+  chips();$('body').innerHTML=(v==='list'?nag():'')+{list,detail,room,place,near,pick,same,form,person,photo,report,reports,edit,merge,settings,signin,account}[v]()+(v==='list'?`<div class="foot"><small>Version ${VERSION}</small><button data-act="settings">Settings</button><button data-act="debug">Copy debug info</button><a href="privacy.html">Privacy</a></div>`:'');drawPins();
   document.querySelectorAll('[data-load]').forEach(x=>eye.observe(x));spotName();
 }
 const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,...o,view:v};say('');draw();$('panel').scrollTop=0;enter()};
@@ -503,15 +503,72 @@ async function saveProfile(){
   try{await store.saveProfile(n,p.avatar);user=await store.me();await refresh();busy=false;first?resume():(go('list',{id:null}),say('Saved.'))}
   catch(e){oops('profile',e);busy=false;$('psave').disabled=false;say(why(e))}
 }
-async function backup(){
-  try{
-    const d=await store.backup(),a=document.createElement('a'),n=new Date();
-    a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,1)],{type:'application/json'}));
-    a.download=`libang-backup-${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}.json`;
-    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-    say('Backup downloaded.');
-  }catch(e){oops('backup',e);say('The backup couldn’t be made. Check your internet and try again.')}
+/* backups: a plain zip with the data and every photo */
+let kept=null;
+const CRC=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^n>>>1:n>>>1;return n>>>0});
+const crc=b=>{let c=-1;for(const x of b)c=CRC[(c^x)&255]^c>>>8;return(c^-1)>>>0};
+function zip(files){
+  const te=new TextEncoder(),out=[],dir=[];let at=0,size=0;
+  const head=(sig,n)=>{const v=new DataView(new ArrayBuffer(n));v.setUint32(0,sig,true);return v};
+  for(const[name,b]of files){
+    const n=te.encode(name),c=crc(b),h=head(0x04034b50,30),d=head(0x02014b50,46);
+    for(const[v,o]of[[h,4],[d,6]]){v.setUint16(o,20,true);v.setUint16(o+2,0x800,true);v.setUint16(o+8,0x21,true);v.setUint32(o+10,c,true);v.setUint32(o+14,b.length,true);v.setUint32(o+18,b.length,true);v.setUint16(o+22,n.length,true)}
+    d.setUint16(4,20,true);d.setUint32(42,at,true);
+    out.push(h,n,b);dir.push(d,n);at+=30+n.length+b.length;size+=46+n.length;
+  }
+  const e=head(0x06054b50,22);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,size,true);e.setUint32(16,at,true);
+  return new Blob([...out,...dir,e],{type:'application/zip'});
 }
+async function unzip(file){
+  const b=new Uint8Array(await file.arrayBuffer()),v=new DataView(b.buffer),out=[];
+  let e=b.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('not a zip');
+  for(let i=v.getUint16(e+10,true),p=v.getUint32(e+16,true);i--;){
+    const n=v.getUint16(p+28,true),name=new TextDecoder().decode(b.subarray(p+46,p+46+n)),len=v.getUint32(p+24,true),h=v.getUint32(p+42,true);
+    if(v.getUint16(p+10,true)!==0)throw new Error('zip was repacked');
+    const from=h+30+v.getUint16(h+26,true)+v.getUint16(h+28,true);out.push([name,b.slice(from,from+len)]);
+    p+=46+n+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+  }
+  return out;
+}
+async function backup(){
+  if(busy)return;busy=true;
+  try{
+    say('Getting the data…');await refresh();
+    const files=[['libang-backup.json',new TextEncoder().encode(JSON.stringify(await store.backup(),null,1))]],all=[...pics];let done=0,lost=0;
+    const next=async()=>{for(let p;p=all.pop();){
+      try{const f=await store.photoFile(p.path);files.push([`photos/${p.path}${/\./.test(p.path)?'':f.type==='image/jpeg'?'.jpg':'.webp'}`,new Uint8Array(await f.arrayBuffer())])}catch(e){lost++;oops('backup photo',e)}
+      say(`Getting photos: ${++done} of ${pics.length}…`);
+    }};
+    await Promise.all([next(),next(),next(),next()]);
+    const a=document.createElement('a'),n=new Date();
+    a.href=URL.createObjectURL(zip(files));
+    a.download=`libang-backup-${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}.zip`;
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    if(!lost){try{await store.backupDone();kept={...kept,saved_at:new Date().toISOString()}}catch(e){oops('backup note',e)}}
+    busy=false;draw();
+    say(lost?`Backup downloaded, but ${lost} ${lost===1?'photo':'photos'} couldn’t be included. Try again on a better connection.`:`Backup downloaded with ${pics.length} ${pics.length===1?'photo':'photos'}. Keep the file private.`);
+  }catch(e){busy=false;oops('backup',e);say('The backup couldn’t be made. Check your internet and try again.')}
+}
+// Puts back photo files that are missing. Ones that are still there are left alone.
+async function putBack(file){
+  if(busy)return;busy=true;let n=0,had=0,bad=0;
+  try{
+    const all=await unzip(file),data=all.find(([k])=>k==='libang-backup.json'),list=all.filter(([k])=>k.startsWith('photos/'));if(!data)throw new Error('not a Libang backup');
+    const known=new Set(JSON.parse(new TextDecoder().decode(data[1])).photos.map(p=>p.path));
+    for(const[k,b]of list){
+      say(`Checking photos: ${n+had+bad+1} of ${list.length}…`);
+      const path=[k.slice(7),k.slice(7).replace(/\.(webp|jpg)$/,'')].find(x=>known.has(x));if(!path){bad++;continue}
+      try{await store.putPhoto(path,new Blob([b],{type:b[0]===0xff?'image/jpeg':'image/webp'}));n++}catch(e){if(/exist|duplicate/i.test(e?.message||e))had++;else{bad++;oops('photo back',e)}}
+    }
+    if(n)await store.photoReady();await refresh();busy=false;draw();
+    say(`${n} ${n===1?'photo':'photos'} put back. ${had} ${had===1?'was':'were'} already there.${bad?` ${bad} didn’t work.`:''}`);
+  }catch(e){busy=false;oops('photos back',e);say('That file couldn’t be read. Choose the original .zip backup from Libang.')}
+}
+const since=t=>Math.floor((Date.now()-Date.parse(t))/864e5);
+const nag=()=>{
+  if(!user?.admin||!kept||!revs.length||(kept.saved_at&&since(kept.saved_at)<7)||+pref('later',0)>Date.now())return'';
+  return`<div class="card nag"><b>Time for a backup</b><p>${kept.saved_at?`Your last download was ${since(kept.saved_at)} days ago.`:'You haven’t downloaded one with photos yet.'}</p><div class="acts"><button class="go" data-act="backup">Download backup</button><button class="quiet" data-act="later">Tomorrow</button></div></div>`;
+};
 async function signInWith(p){
   try{await store.signIn(p)}catch(e){oops('sign in',e);say('Sign-in didn’t start. Check your internet and try again.')}
 }
@@ -543,7 +600,7 @@ document.addEventListener('click',e=>{
   if(b.id==='me')return user?setup():go('signin',{id:null});
   if(D.go){const m=MARKS[D.go];return map.setView([m[1],m[2]],16)}
   if(b.id==='find')return locate();
-  ({add,newroom,post,undo,backup,skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),none:()=>go('form'),differs:()=>{S.draft.differs=true;save()},
+  ({add,newroom,post,undo,backup,later:()=>{setPref('later',Date.now()+864e5);draw()},skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),none:()=>go('form'),differs:()=>{S.draft.differs=true;save()},
     domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
     signout:async()=>{await store.signOut();user=null;await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug:async()=>{const t=['Libang '+VERSION,'Account: '+(user?.username?'signed in'+(user.admin?' (admin)':''):user?'no username yet':'signed out'),'Places: '+spots.length+', CRs: '+rooms.length+', ratings: '+revs.length+', photos: '+pics.length,'Look: '+pref('theme','auto')+', photos: '+pref('photos','ask'),'GPS: '+(me?'on, accurate to '+Math.round(me.acc)+' m':'off'),'Screen: '+innerWidth+'x'+innerHeight,navigator.userAgent,'Errors: '+(errors.join(' | ')||'none')].join('\n');
@@ -583,6 +640,7 @@ document.addEventListener('input',e=>{
   if(t.id==='access')$('feebox').hidden=t.value!=='paid';
 });
 document.addEventListener('change',async e=>{
+  if(e.target.id==='zipfile'){const z=e.target.files[0];if(z)putBack(z);return}
   const f=e.target.id==='file'&&e.target.files[0];if(!f)return;say('Getting your photo ready…');
   try{const blob=await shrink(f);const anon=S.pic?.anon||false;dropPic();S.pic={blob,url:URL.createObjectURL(blob),anon};say('');draw()}
   catch(x){oops('photo',x);say('That photo couldn’t be read. Try a different one.')}
@@ -602,6 +660,7 @@ async function boot(){
   // Google and GitHub send people back here with either a code or an error in the address.
   const back=new URLSearchParams(location.search),err=back.get('error_description')||back.get('error')||new URLSearchParams(location.hash.slice(1)).get('error_description');
   try{user=await store.me()}catch(e){oops('session',e)}
+  if(user?.admin)try{kept=await store.backupStatus()}catch(e){oops('backup status',e)}
   await refresh();
   if(back.has('code')||err)history.replaceState(null,'',location.pathname);
   if(err){oops('sign in',err);say('Sign-in didn’t finish: '+err)}
