@@ -17,7 +17,7 @@ const REASON={photo:{nude:'Nudity or sexual',gore:'Blood or gore',person:'Shows 
   review:{words:'Flagged by the word filter',spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.10.2';
+const VERSION='0.10.3';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -219,8 +219,8 @@ const chips=()=>{$('chips').innerHTML=`<button data-act="nearest" aria-pressed="
 const cam='<svg class="cam" width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="Has photos"><path fill="currentColor" fill-rule="evenodd" d="M8 5l1.5-2h5L16 5h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm4 3a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>';
 function list(){
   const a=shown();
-  if(!ready)return'<p><small>Loading bidets…</small></p>';
-  if(!spots.length)return`<div class="empty"><h2>No bidets marked yet</h2><p>Be the first. Pick a CR you know, drop a pin on it, then rate the water pressure and how clean it is.</p><button class="go" data-act="add">Mark the first one</button></div>`;
+  if(!ready)return'<p><small>Loading CRs…</small></p>';
+  if(!spots.length)return`<div class="empty"><h2>No CRs marked yet</h2><p>Be the first. Pick a CR you know, drop a pin on it, then rate the water pressure and how clean it is.</p><button class="go" data-act="add">Mark the first one</button></div>`;
   if(!a.length)return`<div class="empty"><h2>Nothing matches</h2><p>Try a different search or turn off a filter.</p><button data-act="clear">Clear filters</button></div>`;
   return a.map(s=>{const t=sum(s);return`<button class="row" data-open="${esc(s.id)}"><span class="sc" style="--c:${col(t)}">${t.kind==='none'?'×':num(t.score)}</span><span class="grow"><b>${esc(s.name)}</b><small>${esc([far(meters(s.lat,s.lng)),t.n>1?t.n+' CRs':KIND[t.kind],areaOf(s)].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`}).join('');
 }
@@ -505,9 +505,24 @@ ${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(
 <fieldset><legend>Post as</legend>${postAs(d.anon)}<div class="ends"><span>Anonymous ratings show a random nickname. Only the app’s admin can see who posted them.</span></div></fieldset>
 <div class="acts" style="margin:0"><button class="go" id="save">Save rating</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
 }
+/* who's here: checking takes a moment, so show the face from last time instead of "Sign in" */
+let account0='checking',waiting=null;
+const signedBefore=()=>{try{return Object.keys(localStorage).some(k=>/^sb-.+-auth-token$/.test(k))}catch{return false}};
+const lastFace=()=>{try{return JSON.parse(pref('me','null'))}catch{return null}};
+function meButton(){
+  const b=$('me'),hold=account0!=='ready'&&signedBefore(),who=user?.username?user:hold?lastFace():null;
+  b.innerHTML=who?face(who.avatar,who.username,34)+(reps.length?'<i class="dot"></i>':''):hold?'<i class="blank"></i>':'Sign in';
+  b.className=who||hold?'pic':'';b.setAttribute('aria-label',who||hold?'Your account':'Sign in');
+}
+// True if it's too early to say whether they're signed in. What they tapped is remembered and carried out after.
+function tooSoon(then){
+  if(user||account0==='ready'||!signedBefore())return false;
+  if(account0==='checking'){waiting=then;say('One moment, getting your account…')}else say('Your account couldn’t be reached. Check your internet and reload.');
+  return true;
+}
 function draw(){
   const v=S.view;document.body.dataset.view=v;document.body.classList.toggle('placing',v==='place');document.body.classList.toggle('rating',!['list','detail','room','place'].includes(v));
-  $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;$('me').innerHTML=user?.username?face(user.avatar,user.username,34)+(reps.length?'<i class="dot"></i>':''):'Sign in';$('me').className=user?.username?'pic':'';$('me').setAttribute('aria-label',user?.username?'Your account':'Sign in');$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';
+  $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;meButton();$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';
   chips();$('body').innerHTML=(v==='list'?nag():'')+{list,detail,room,place,pick,same,form,person,photo,report,reports,bans,edit,merge,settings,install,signin,account}[v]()+(v==='list'?`<div class="foot"><small id="ver">Version ${VERSION}</small><button data-act="settings">Settings</button>${asApp()?'':'<button data-act="installhelp">Get the app</button>'}${user?.admin?'<button data-act="debug">Copy debug info</button>':''}<a href="privacy.html">Privacy</a></div>`:'');drawPins();
   // The way back sits beside the handle, outside the part that scrolls.
   const old=$('body').firstElementChild,up=$('up'),has=old?.matches('button')&&/^Back/.test(old.textContent);
@@ -524,6 +539,7 @@ const undo=()=>S.room?openRoom(S.room):S.id?open(S.id):go('list',{id:null});
 function gate(want){
   if(user?.username)return true;
   try{sessionStorage.setItem('want',JSON.stringify(want))}catch{}
+  if(tooSoon(()=>user?.username?resume():user?setup():go('signin')))return false;
   user?setup():go('signin');return false;
 }
 const setup=()=>go('account',{prof:{username:user?.username||'',avatar:user?.avatar||'initial-0'}});
@@ -624,7 +640,7 @@ async function saveProfile(){
   const p=S.prof,n=p.username.trim();if(busy)return;
   if(!/^[A-Za-z0-9_]{3,20}$/.test(n)){say('Use 3 to 20 letters, numbers or underscores, with no spaces.');return}
   busy=true;const stop=working(),first=!user?.username;
-  try{await store.saveProfile(n,p.avatar);user=await store.me();await refresh();stop();busy=false;first?resume():(go('list',{id:null}),say('Saved.'))}
+  try{await store.saveProfile(n,p.avatar);user=await store.me();setPref('me',JSON.stringify({username:user.username,avatar:user.avatar}));await refresh();stop();busy=false;first?resume():(go('list',{id:null}),say('Saved.'))}
   catch(e){stop();oops('profile',e);busy=false;say(why(e))}
 }
 /* backups: a plain zip with the data and every photo */
@@ -730,7 +746,7 @@ document.addEventListener('click',e=>{
   if(D.with)return signInWith(D.with);
   if(D.del)return del(D.del,D.id);
   if(D.sure){const y=$('panel').scrollTop;S.sure=D.sure;draw();$('panel').scrollTop=y;return}
-  if(b.id==='me')return user?setup():go('signin',{id:null});
+  if(b.id==='me')return tooSoon(()=>user?setup():go('signin',{id:null}))?undefined:user?setup():go('signin',{id:null});
   if(D.name)return pickName(+D.name);
   if(D.go){const m=MARKS[D.go];return map.setView([m[1],m[2]],16)}
   if(b.id==='find')return locate();
@@ -785,21 +801,26 @@ async function refresh(){
     const d=await store.load(user);
     if(d)({spots,rooms,reviews:revs,photos:pics,reports:reps}=d);
     const old=d?.offline;const first=!ready;ready=true;if(d)fresh();if(first&&S.view==='list')enter();if(old)say('You seem to be offline. Showing what was saved on this device.');
-  }catch(e){oops('load',e);ready=true;fresh();say('Saved bidets couldn’t be loaded. Check your internet and reload.')}
+  }catch(e){oops('load',e);ready=true;fresh();say('Saved CRs couldn’t be loaded. Check your internet and reload.')}
 }
 theme();
 async function boot(){
+  meButton();
   try{geo=await(await fetch('barangays.json')).json()}catch(e){oops('barangays',e)}
   draw();
   // Google and GitHub send people back here with either a code or an error in the address.
   const back=new URLSearchParams(location.search),err=back.get('error_description')||back.get('error')||new URLSearchParams(location.hash.slice(1)).get('error_description');
-  try{user=await store.me()}catch(e){oops('session',e)}
+  try{user=await store.me();account0='ready';if(user?.username)setPref('me',JSON.stringify({username:user.username,avatar:user.avatar}));else try{localStorage.removeItem('bidet-me')}catch{}}catch(e){account0='failed';oops('session',e)}
+  meButton();
   if(user?.admin)try{kept=await store.backupStatus()}catch(e){oops('backup status',e)}
   await refresh();
   if(back.has('code')||err)history.replaceState(null,'',location.pathname);
   if(err){oops('sign in',err);say('Sign-in didn’t finish: '+err)}
   else if(user&&!user.username)setup();
   else if(back.has('code')){if(user)resume();else say('Sign-in didn’t finish. Please try again in the same browser.')}
+  else if(waiting&&account0==='ready'){say('');waiting()}
+  else if(waiting)tooSoon();
+  waiting=null;
   // Pick up other people's ratings when the page is opened again.
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)refresh()});
 }

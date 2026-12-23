@@ -27,7 +27,7 @@ const store = (() => {
       return ok(await sb.rpc('my_profile'))[0] ?? {};
     },
     signIn: async provider => ok(await sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } })),
-    signOut: async () => { try { localStorage.removeItem('bidet-data'); } catch {} await sb.auth.signOut({ scope: 'local' }); },
+    signOut: async () => { try { localStorage.removeItem('bidet-data'); localStorage.removeItem('bidet-me'); } catch {} await sb.auth.signOut({ scope: 'local' }); },
     // Asks for a small version number first, and downloads everything only if something changed. Returns null if nothing did.
     load: async user => {
       const id = (await sb.auth.getSession()).data.session?.user.id ?? 'guest', key = 'bidet-data';
@@ -75,6 +75,6 @@ const store = (() => {
     },
     photo: async path => URL.createObjectURL(ok(await sb.storage.from('photos').download(path))),
     removeFiles: async paths => { ok(await sb.storage.from('photos').remove(paths)); },
-    deleteAccount: async () => { ok(await sb.rpc('delete_account')); await sb.auth.signOut({ scope: 'local' }); },
+    deleteAccount: async () => { ok(await sb.rpc('delete_account')); try { localStorage.removeItem('bidet-me'); } catch {} await sb.auth.signOut({ scope: 'local' }); },
   };
 })();

@@ -214,3 +214,5 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
   body[data-sheet=full] #sheet{height:calc(100% - 86px)}body[data-sheet=full][data-view=list] #sheet{height:calc(100% - 140px)}body.rating #sheet,body.rating[data-sheet=full] #sheet{height:100%}
   body.rating #up{top:20px}body.rating #panel{padding-top:32px}body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:72px;padding-top:4px}
 }
+
+.blank{display:block;width:34px;height:34px;border-radius:50%;background:var(--fill)}
