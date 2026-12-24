@@ -216,3 +216,22 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 }
 
 .blank{display:block;width:34px;height:34px;border-radius:50%;background:var(--fill)}
+
+/* which CRs to show: a small list that looks like the other filters */
+.chips select{flex:none;width:auto;min-height:44px;padding:9px 38px 9px 16px;border:0;border-radius:24px;font-size:15px;font-weight:700;appearance:none;field-sizing:content;cursor:pointer;background:var(--fill);color:var(--ink)}
+.chips select{background-image:linear-gradient(45deg,#0000 50%,currentColor 51%),linear-gradient(-45deg,#0000 50%,currentColor 51%);background-size:7px 7px;background-repeat:no-repeat;background-position:right 21px center,right 14px center}
+.chips select option{background:var(--bg);color:var(--ink)}
+.chips select.on{background-color:var(--main)!important;color:var(--on)}
+@media(max-width:679px){#chipbar{display:contents}#chips select{min-height:42px;padding-block:6px;background-color:var(--bg);box-shadow:0 2px 8px #0b3a4633}}
+#chipl,#chipr{display:none}#chipl svg,#chipr svg{display:block;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:680px){
+  #chipbar{position:relative;min-width:0}
+  #chipl,#chipr{position:absolute;z-index:2;top:50%;margin-top:-20px;width:40px;height:40px;min-height:0;padding:0;place-items:center;border-radius:50%;background:var(--main);color:var(--on);box-shadow:0 2px 8px #0005}
+  #chipl{left:-6px}#chipr{right:-6px}#chipbar[data-more*=l] #chipl,#chipbar[data-more*=r] #chipr{display:grid}
+  #chipbar[data-more=r] #chips{mask:linear-gradient(90deg,#000 calc(100% - 76px),#0000 calc(100% - 30px))}
+  #chipbar[data-more=l] #chips{mask:linear-gradient(270deg,#000 calc(100% - 76px),#0000 calc(100% - 30px))}
+  #chipbar[data-more=lr] #chips{mask:linear-gradient(90deg,#0000 30px,#000 76px,#000 calc(100% - 76px),#0000 calc(100% - 30px))}
+}
+/* several places in one spot */
+.many{display:grid;place-items:center;border-radius:50%;background:var(--ink);color:var(--bg);border:3px solid var(--bg);box-shadow:0 3px 8px #0006;font:700 20px/1 "Baloo 2",Nunito,sans-serif}.many span{padding-top:3px}
+.got{margin:14px 0 0}.got p{margin:2px 0}.got .no{color:var(--soft)}.hint{margin:-4px 0 8px}.tick label[hidden]{display:none}
