@@ -26,7 +26,7 @@ const REASON={photo:{nude:'Nudity or sexual',gore:'Blood or gore',person:'Shows 
   review:{words:'Flagged by the word filter',spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.11.2';
+const VERSION='0.11.3';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -90,7 +90,20 @@ const meters=(a,o)=>me?L.latLng(a,o).distanceTo([me.lat,me.lng]):null;
 const far=m=>m==null?'':m<950?Math.max(10,Math.round(m/10)*10)+' m away':(m/1000).toFixed(m<1e5?1:0)+' km away';
 const oops=(where,e)=>{errors.push(new Date().toLocaleTimeString()+' '+where+': '+(e?.message||e));errors=errors.slice(-8);console.error(where,e)};
 addEventListener('error',e=>oops('page',e.message));addEventListener('unhandledrejection',e=>oops('page',e.reason));
-const say=t=>{if(t&&sheet==='peek')setSheet('half');$('msg').textContent=t||'';$('msg').hidden=!t;if(t)$('panel').scrollTop=0};
+// Messages can be closed. Good news goes away by itself, problems stay until they're read.
+let msgTimer;
+function say(t,brief){
+  clearTimeout(msgTimer);const m=$('msg');m.getAnimations?.().forEach(a=>a.cancel());
+  if(t&&sheet==='peek')setSheet('half');$('msgtext').textContent=t||'';m.hidden=!t;if(t)$('panel').scrollTop=0;
+  if(t&&brief)msgTimer=setTimeout(hush,4500);
+}
+const note=t=>say(t,true);
+function hush(){
+  clearTimeout(msgTimer);const m=$('msg');if(m.hidden)return;
+  if(still.matches||!m.animate)return say('');
+  m.style.overflow='hidden';const h=m.offsetHeight;
+  m.animate([{height:h+'px',opacity:1},{height:h+'px',opacity:0,offset:.4},{height:0,opacity:0,paddingBlock:0,marginBottom:0}],{duration:460,easing:'ease-in-out'}).onfinish=()=>{m.style.overflow='';say('')};
+}
 
 /* the sheet on phones: drag the handle, or tap it */
 let sheet='half';
@@ -320,7 +333,7 @@ function here(){
   // Too far out to place a pin properly, so zoom in first.
   if(map.getZoom()<16){glide(map.getCenter(),18);$('acc').textContent='Zoomed in so you can put the pin exactly on the CR.';return}
   const c=map.getCenter().wrap();
-  if(S.mv){const id=S.mv;return act(async()=>store.moveSpot(id,+c.lat.toFixed(6),+c.lng.toFixed(6),await lookUp(c.lat,c.lng)),()=>{open(id);say('Pin moved.')},'move')}
+  if(S.mv){const id=S.mv;return act(async()=>store.moveSpot(id,+c.lat.toFixed(6),+c.lng.toFixed(6),await lookUp(c.lat,c.lng)),()=>{open(id);note('Pin moved.')},'move')}
   go('form',{draft:{...blank,name:picked?.name||'',isNew:true,newRoom:true,lat:+c.lat.toFixed(6),lng:+c.lng.toFixed(6)}});
 }
 /* list */
@@ -365,18 +378,26 @@ async function lookUp(lat,lng){
 const day=t=>new Date(t).toLocaleDateString('en-PH',{month:'short',day:'numeric',year:'numeric'});
 const canDrop=(x,posts)=>user?.admin||(x.mine&&posts.every(p=>p.mine));
 // Opens and closes smoothly, so the page doesn't jump when the space goes away.
+let folding=false;
+function fold(el,open,done){
+  if(still.matches||!el)return done?.();
+  const box=$('panel'),b=box.getBoundingClientRect(),h=el.offsetHeight,y=box.scrollTop,ms=open?560:500,t0=performance.now();
+  // Scroll together with it: down far enough to see the menu, or gently back up as it closes.
+  const top=document.querySelector('[data-act=tools]').getBoundingClientRect().top-b.top-12,to=open?y+Math.max(0,Math.min(top,el.getBoundingClientRect().bottom-b.bottom+20)):Math.min(y,box.scrollHeight-h-box.clientHeight);
+  folding=true;el.style.overflow='hidden';
+  const f=now=>{
+    const t=Math.max(0,Math.min(1,(now-t0)/ms)),e=ease(t),v=open?e:1-e;
+    if(!el.isConnected){folding=false;return}
+    el.style.height=h*v+'px';el.style.paddingBlock=6*Math.min(1,v*3)+'px';el.style.opacity=Math.min(1,v*1.5);box.scrollTop=y+(to-y)*e;
+    if(t<1)return requestAnimationFrame(f);
+    folding=false;if(open)el.style.cssText='';done?.();
+  };f(t0);
+}
 function foldTools(){
-  const open=!S.tools,fold=(el,back)=>{
-    if(still.matches||!el?.animate)return null;
-    const h=el.offsetHeight;el.style.overflow='hidden';
-    const a=el.animate([{height:0,opacity:0,paddingBlock:0,marginBottom:'-16px'},{height:h+'px',opacity:1,paddingBlock:'6px',marginBottom:0}],{duration:back?260:300,easing:'cubic-bezier(.3,.8,.3,1)',direction:back?'reverse':'normal',fill:back?'both':'none'});
-    return a;
-  };
-  S.sure=null;
-  if(open){S.tools=true;draw();const el=document.querySelector('.manage'),a=fold(el);if(a)a.onfinish=()=>{el.style.overflow='';el.scrollIntoView({block:'nearest',behavior:'smooth'})};else el?.scrollIntoView({block:'nearest'});return}
-  const done=()=>{if(!S.tools||S.view!=='detail'&&S.view!=='room')return;const y=$('panel').scrollTop;S.tools=false;draw();$('panel').scrollTop=y},b=document.querySelector('[data-act=tools]');
-  if(b){b.textContent='Edit';b.setAttribute('aria-expanded','false')}
-  const a=fold(document.querySelector('.manage'),true);if(a)a.onfinish=done;else done();
+  if(folding)return;S.sure=null;
+  if(!S.tools){S.tools=true;const y=$('panel').scrollTop;draw();$('panel').scrollTop=y;return fold(document.querySelector('.manage'),true)}
+  const b=document.querySelector('[data-act=tools]');b.textContent='Edit';b.setAttribute('aria-expanded','false');
+  fold(document.querySelector('.manage'),false,()=>{const y=$('panel').scrollTop;S.tools=false;draw();$('panel').scrollTop=y});
 }
 // Everything for fixing or removing things sits behind one button.
 const manage=(tools,first='')=>!tools&&!first?'':`<div class="acts">${first}${tools?`<button data-act="tools" aria-expanded="${!!S.tools}">${S.tools?'Close editing':'Edit'}</button>`:''}</div>${tools&&S.tools?`<div class="manage">${tools}</div>`:''}`;
@@ -529,7 +550,7 @@ const postAs=on=>`<div class="seg two"><label><input type="radio" name="anon" id
 const dropPic=()=>{if(S.pic)URL.revokeObjectURL(S.pic.url);S.pic=null};
 async function post(){
   if(busy||!S.pic)return;busy=true;const b=document.querySelector('[data-act=post]');b.disabled=true;b.textContent='Posting…';
-  try{await store.addPhoto(S.room,S.pic.anon,S.pic.blob);const id=S.room;await refresh();dropPic();open1.add(id);shut.delete(id);busy=false;openRoom(id);say('Photo posted. Thanks!')}
+  try{await store.addPhoto(S.room,S.pic.anon,S.pic.blob);const id=S.room;await refresh();dropPic();open1.add(id);shut.delete(id);busy=false;openRoom(id);note('Photo posted. Thanks!')}
   catch(e){oops('photo',e);busy=false;b.disabled=false;b.textContent='Post photo';say(why(e))}
 }
 /* finding the right place and CR */
@@ -557,7 +578,7 @@ ${v?`<div class="by" style="margin-top:8px">${who(v)}</div>${v.text?`<p>${esc(v.
 <div class="acts"><button class="go" data-keep="${esc(r.target)}">${r.hidden?'Put '+what+' back':'Keep '+what}</button>${ask(k,r.target,p?'Delete without looking':'Delete '+what,'Yes, delete it')}${(v||p)?.author&&!(v||p).mine&&(v||p).badge!=='admin'?ask('ban',(v||p).author,'Block this person','Yes, block them and remove everything they posted'):''}${m?`<button class="quiet" data-room="${esc(m.id)}">Go to this CR</button>`:s?`<button class="quiet" data-open="${esc(s.id)}">Go to this place</button>`:''}</div><small>${r.hidden?'Putting it back':'Keeping it'} closes the report.</small></div>`}).join(''):'<p>Nothing to check right now.</p>'}`;
 }
 async function openBans(done){
-  try{S.bans=await store.bans();go('bans',{bans:S.bans});if(done)say(done)}catch(e){oops('bans',e);say('That list couldn’t be loaded. Check your internet and try again.')}
+  try{S.bans=await store.bans();go('bans',{bans:S.bans});if(done)note(done)}catch(e){oops('bans',e);say('That list couldn’t be loaded. Check your internet and try again.')}
 }
 function bans(){return`<button data-act="back">Back to the list</button><h2 class="t">Blocked people</h2>${S.bans.length?S.bans.map(b=>`<div class="rev"><b>${esc(b.username)}</b><small>Blocked ${day(b.at)}</small><button data-unblock="${esc(b.username)}">Unblock</button></div>`).join('')+'<p><small>Unblocking lets them post again. It doesn’t bring back what was removed.</small></p>':'<p>You haven’t blocked anyone.</p>'}`}
 function edit(){
@@ -595,7 +616,7 @@ const insideName=!chatApp?'':/Mess/.test(chatApp)||/MessengerForiOS|Orca/.test(U
 const asApp=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
 let offer=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;if(S.view==='install')draw()});
-addEventListener('appinstalled',()=>{offer=null;if(S.view==='install')draw();say('Libang is installed. Look for it with your other apps.')});
+addEventListener('appinstalled',()=>{offer=null;if(S.view==='install')draw();note('Libang is installed. Look for it with your other apps.')});
 const gi=d=>`<svg class="gi" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
 const G={share:gi('<path d="M12 15V3m0 0L8 7m4-4 4 4M7 11H5v10h14V11h-2"/>'),dots:gi('<path stroke-width="4" d="M5 12h.01M12 12h.01M19 12h.01"/>'),vdots:gi('<path stroke-width="4" d="M12 5v.01M12 12v.01M12 19v.01"/>'),lines:gi('<path d="M4 7h16M4 12h16M4 17h16"/>'),down:gi('<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>'),page:gi('<path d="M4 7h16M4 12h16M4 17h10"/>'),more:gi('<path d="m5 9 7 7 7-7"/>'),plus:gi('<path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM12 8v8m-4-4h8"/>')};
 const HOW={
@@ -763,10 +784,10 @@ async function del(kind,id){
     // Remove the photo files first. Once the entry is gone, nobody has permission to.
     const gone=pics.filter(p=>kind==='pic'?p.id===id:kind==='room'?p.room===id:kind==='spot'?inSpot(id).some(m=>m.id===p.room):kind==='ban'?p.author===id:kind==='me'&&p.mine);
     if(gone.length)await store.removeFiles(gone.map(p=>p.path));
-    if(kind==='me'){await store.deleteAccount();user=null;await refresh();go('list',{id:null});say('Your account, ratings and photos are deleted.')}
+    if(kind==='me'){await store.deleteAccount();user=null;await refresh();go('list',{id:null});note('Your account, ratings and photos are deleted.')}
     else{
       const from=S.view;kind==='ban'?await store.block(id):await store.drop(kind,id);await refresh();
-      if(kind==='ban'){go(from==='reports'?'reports':'list',from==='reports'?{}:{id:null,room:null});say(id+' is blocked, and everything they posted is gone.')}else
+      if(kind==='ban'){go(from==='reports'?'reports':'list',from==='reports'?{}:{id:null,room:null});note(id+' is blocked, and everything they posted is gone.')}else
       if(from==='reports')go('reports');else if(kind==='spot')go('list',{id:null});else if(kind==='room')open(S.id);else go(from);
     }
     stop();
@@ -785,17 +806,17 @@ async function act(fn,done,fail){
 }
 const saveEdit=()=>{
   const e=S.ed;if(e.kind==='spot'&&!e.name.trim())return say('The place needs a name.');
-  act(()=>e.kind==='spot'?store.editSpot(e.id,e.name):store.editRoom(e.id,e.place,e.type,e.layout||'',canUrinal(e.type,e.layout)?bool(e.urinals):null),()=>{undo();say('Saved.')},'edit');
+  act(()=>e.kind==='spot'?store.editSpot(e.id,e.name):store.editRoom(e.id,e.place,e.type,e.layout||'',canUrinal(e.type,e.layout)?bool(e.urinals):null),()=>{undo();note('Saved.')},'edit');
 };
 const sendReport=()=>{
   const w=document.querySelector('[name=reason]:checked')?.value;if(!w)return say('Choose a reason.');
-  act(()=>store.report(S.rep.kind,S.rep.id,w),()=>{undo();say('Thanks. An admin will check it.')},'report');
+  act(()=>store.report(S.rep.kind,S.rep.id,w),()=>{undo();note('Thanks. An admin will check it.')},'report');
 };
 async function saveProfile(){
   const p=S.prof,n=p.username.trim();if(busy)return;
   if(!/^[A-Za-z0-9_]{3,20}$/.test(n)){say('Use 3 to 20 letters, numbers or underscores, with no spaces.');return}
   busy=true;const stop=working(),first=!user?.username;
-  try{await store.saveProfile(n,p.avatar);user=await store.me();setPref('me',JSON.stringify({username:user.username,avatar:user.avatar}));await refresh();stop();busy=false;first?resume():(go('list',{id:null}),say('Saved.'))}
+  try{await store.saveProfile(n,p.avatar);user=await store.me();setPref('me',JSON.stringify({username:user.username,avatar:user.avatar}));await refresh();stop();busy=false;first?resume():(go('list',{id:null}),note('Saved.'))}
   catch(e){stop();oops('profile',e);busy=false;say(why(e))}
 }
 /* backups: a plain zip with the data and every photo */
@@ -868,7 +889,7 @@ async function signInWith(p){
   try{await store.signIn(p)}catch(e){oops('sign in',e);say('Sign-in didn’t start. Check your internet and try again.')}
 }
 const debug=async()=>{const t=['Libang '+VERSION,'Account: '+(user?.username?'signed in'+(user.admin?' (admin)':''):user?'no username yet':'signed out'),'Places: '+spots.length+', CRs: '+rooms.length+', ratings: '+revs.length+', photos: '+pics.length,'Look: '+pref('theme','auto')+', photos: '+pref('photos','ask'),'GPS: '+(me?'on, accurate to '+Math.round(me.acc)+' m':'off'),'Animations: '+(still.matches?'turned off by this device':'on'),'Screen: '+innerWidth+'x'+innerHeight,navigator.userAgent,'Errors: '+(errors.join(' | ')||'none')].join('\n');
-      try{await navigator.clipboard.writeText(t);say('Debug info copied. Paste it with what went wrong.')}catch{say(t)}};
+      try{await navigator.clipboard.writeText(t);note('Debug info copied. Paste it with what went wrong.')}catch{say(t)}};
 // Only admins see the button. Anyone else can tap the version number five times if we need their details.
 let taps=0;
 document.addEventListener('click',e=>{taps=e.target.id==='ver'?taps+1:0;if(taps===5){taps=0;debug()}});
@@ -901,13 +922,14 @@ document.addEventListener('click',e=>{
   if(D.with)return signInWith(D.with);
   if(D.del)return del(D.del,D.id);
   if(D.sure){const y=$('panel').scrollTop;S.sure=D.sure;draw();$('panel').scrollTop=y;return}
+  if(b.id==='msgx')return hush();
   if(b.id==='me')return tooSoon(()=>user?setup():go('signin',{id:null}))?undefined:user?setup():go('signin',{id:null});
   if(D.name)return pickName(+D.name);
   if(D.go){const m=MARKS[D.go];return glide([m[1],m[2]],16)}
   if(b.id==='find')return locate();
   ({add,newroom,post,undo,backup,later:()=>{setPref('later',Date.now()+864e5);draw()},skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),differs:()=>{S.draft.differs=true;save()},
     bans:()=>openBans(),installhelp:()=>go('install',{os:null}),install:async()=>{const o=offer;offer=null;await o?.prompt();draw()},
-    copylink:async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);say('Link copied. Paste it in '+(isIOS?'Safari.':'Chrome.'))}catch{say(u)}},domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
+    copylink:async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);note('Link copied. Paste it in '+(isIOS?'Safari.':'Chrome.'))}catch{say(u)}},domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
     signout:async()=>{await store.signOut();user=null;await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug,
 back:()=>go('list',{id:null,room:null}),tools:foldTools,clear:()=>{$('q').value='';setPref('who','any');go('list',{q:'',fil:[]})},

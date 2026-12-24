@@ -252,3 +252,4 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 .seg.signs{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.signs label{align-content:center;gap:6px;min-height:88px;padding:10px 4px;font-size:15px}.signs label:last-child{grid-column:1/-1;min-height:46px}
 .sign{display:block;flex:none}.signs .sign{height:38px}:is(h2,h3,b)>.sign{display:inline-block;vertical-align:-.18em;margin-inline-end:.4em}
 .ph.mine{height:clamp(240px,42vh,440px);margin:0 0 16px}
+#msg{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 18px;font-weight:700}#msgtext{flex:1;overflow-wrap:anywhere}#msgx{flex:none;display:grid;place-items:center;width:44px;min-height:44px;padding:0;border-radius:50%;background:none;color:inherit}
