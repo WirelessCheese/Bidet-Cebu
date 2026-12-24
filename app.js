@@ -30,7 +30,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.16.0';
+const VERSION='0.16.1';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -709,7 +709,7 @@ async function shrink(file,place){
     const k=Math.min(1,1280/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');
     c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));
     const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(i,0,0,c.width,c.height);
-    const print=look1(c),faces=await hideFaces(c),bad=await rude(c);if(place)stamp(c,place);
+    const print=look1(c),faces=await hideFaces(c),bad=await rude(c);stamp(c,place||'CR');
     for(const q of[75,68,60]){blob=await toWebp(c,q);if(blob.size<=150000)break}
     if(blob.size<1000000){blob.faces=faces;blob.print=print;blob.rude=bad;return blob}
     throw new Error('Photo is too big');
@@ -720,7 +720,7 @@ function photo(){
   return`<h2 class="t">${S.after?'Rating saved. Add a photo?':'Add a photo'}</h2><p>${S.after?'Photos help people know what to expect.':'Make sure this is the right CR:'}</p>
 <p class="card"><b>${esc(s.name)}</b><br>${esc(roomName(m))}</p>
 ${d>300?`<p><b>You seem to be ${far(d)}.</b> That’s fine if you took the photo earlier. Just check it’s this CR.</p>`:''}
-${p?`<div class="ph mine"><i class="blur" style="background-image:url(${p.url})"></i><img src="${p.url}" alt="Your photo"></div><fieldset><legend>Post as</legend>${postAs(p.anon)}</fieldset>`:'<p>One clean shot of the toilet and bidet together. Flushed, empty stall, <b>no people</b>. Any faces get blurred, and the place’s name goes on the photo so it can’t be reused somewhere else.</p>'}
+${p?`<div class="ph mine${p.done?'':' soon'}"><i class="blur" style="background-image:url(${p.url})"></i><img src="${p.url}" alt="Your photo"><span>Getting your photo ready…</span></div><fieldset><legend>Post as</legend>${postAs(p.anon)}</fieldset>`:'<p>One clean shot of the toilet and bidet together. Flushed, empty stall, <b>no people</b>. Any faces get blurred, and the place’s name goes on the photo so it can’t be reused somewhere else.</p>'}
 <div class="stack">${p?'<button class="go" data-act="post">Post photo</button>':''}<label class="btn${p?'':' go'}"><input type="file" id="file" accept="image/*">${p?'Choose a different photo':'Add a photo'}</label><button class="quiet" data-act="skip">${S.after?'Skip':'Cancel'}</button></div>`;
 }
 const postAs=on=>`<div class="seg two"><label><input type="radio" name="anon" id="anon-0" value="0"${on?'':' checked'}>${esc(user?.username)}</label><label><input type="radio" name="anon" id="anon-1" value="1"${on?' checked':''}>Anonymous</label></div>`;
@@ -771,7 +771,7 @@ function choose(f){
   pic.ready.then(b=>{
     if(S.pic!==pic)return;if(b.rude){dropPic();draw();return say(RUDE)}
     // Show it the way it'll be posted.
-    const was=pic.url,box=document.querySelector('.ph.mine');pic.url=URL.createObjectURL(b);if(box){box.querySelector('img').src=pic.url;box.querySelector('.blur').style.backgroundImage=`url(${pic.url})`}URL.revokeObjectURL(was);
+    pic.done=true;const was=pic.url,box=document.querySelector('.ph.mine');pic.url=URL.createObjectURL(b);if(box){box.classList.remove('soon');box.querySelector('img').src=pic.url;box.querySelector('.blur').style.backgroundImage=`url(${pic.url})`}URL.revokeObjectURL(was);
     if(b.faces)say('We blurred a face in your photo, so nobody can be recognized.');
   },e=>{oops('photo',e);if(S.pic===pic){dropPic();draw();say('That photo couldn’t be read. Try a different one.')}});
 }
@@ -985,12 +985,12 @@ function followLink(){
 /* the emergency button */
 let hurry=[],turn=0,ask1=0;
 const G_MAPS='https://www.google.com/maps/';
-// One CR per place, nearest first. Ones you may not get into, or that people rate badly, count as farther away.
+// One CR per place, nearest first, and closed ones last. Ones you may not get into, or that people rate badly, count as farther away.
 function options(at){
   return spots.map(s=>{
-    const d=L.latLng(at).distanceTo([s.lat,s.lng]),fit=inSpot(s.id).filter(m=>suits(m.type)).map(m=>{const t=stat(m);return{s,m,t,d,cost:(d+150)*(t.access==='customer'?1.5:t.access==='paid'?1.2:1)*(t.score!=null&&t.score<2.5?2.5:1)*(openNow(s)===false?8:1)}});
+    const d=L.latLng(at).distanceTo([s.lat,s.lng]),fit=inSpot(s.id).filter(m=>suits(m.type)).map(m=>{const t=stat(m);return{s,m,t,d,cost:(d+150)*(t.access==='customer'?1.5:t.access==='paid'?1.2:1)*(t.score!=null&&t.score<2.5?2.5:1)}});
     return fit.sort((a,b)=>a.cost-b.cost||(b.t.score??0)-(a.t.score??0))[0];
-  }).filter(Boolean).sort((a,b)=>a.cost-b.cost);
+  }).filter(Boolean).sort((a,b)=>(openNow(a.s)===false)-(openNow(b.s)===false)||a.cost-b.cost);
 }
 const dancer=()=>`<div class="dancer">${sign(who0()==='Women'?'Women':who0()==='All-gender'?'All-gender':'Men',120)}<i></i><i></i><i></i></div>`;
 function nowShow(html,busy){const d=$('now');$('nowbody').innerHTML=html;d.classList.toggle('busy',!!busy);if(!d.open){d.showModal();track()}}
@@ -1008,14 +1008,23 @@ function emergency(){
 }
 function lost1(blocked){nowShow(`${dancer()}<h2>We can’t find you!</h2><p>${blocked?'Location is blocked for Libang. Allow it in your browser’s settings, then try again.':'Your phone didn’t share your location in time.'}</p><div class="stack"><button class="go" data-act="emergency">Try again</button>${elsewhere}</div>`)}
 function found1(at){hurry=options(at);nowPick()}
+// Says why it picked this one, mostly when somewhere nearer was skipped for being closed.
+function whyThis({s,d}){
+  if(turn||openNow(s)===false)return'';
+  const near=hurry.filter(x=>x.d<d&&openNow(x.s)===false).sort((a,b)=>a.d-b.d)[0],only=openNow(s)&&hurry.length>1&&hurry.every(x=>x.s===s||openNow(x.s)===false),out=[];
+  if(only)out.push('<b>This is the only one on Libang that’s open right now.</b>');else if(near&&openNow(s))out.push('<b>This is the best one that’s open right now.</b>');else if(!near&&d>1500)out.push('That’s the closest one on Libang so far.');
+  if(near)out.push(`${esc(near.s.name)} is closer, but it’s ${holiday(near.s)?'usually ':''}closed${holiday(near.s)?' at this time':''}.`);
+  if(d>1500)out.push('A gas station or fast food place may be nearer.');
+  return out.length?`<p>${out.join(' ')}</p>`:'';
+}
 function nowPick(){
   const o=hurry[turn];
   if(!o)return nowShow(`${dancer()}<h2>Nothing here yet!</h2><p>Nobody has added a CR${who0()==='any'?'':' for your filter'} yet.</p><div class="stack">${elsewhere}</div>`);
   const{s,m,t,d}=o,walk=Math.max(1,Math.round(d*1.3/80)),title=d<150?'You can make it!':d<800?'Speed walk. Go!':d<3000?'Hold it. Get a ride?':'Uh oh. Hold it!';
   nowShow(`${dancer()}<h2>${title}</h2>
-<div class="card near">${badge(t)}<div><b>${esc(s.name)}</b><small>${sign(m.type,16)}${esc(roomName(m))}</small><small>${esc([far(d).replace(' away',''),d<3000&&'about '+walk+' min walk',ACCESS[t.access]].filter(Boolean).join(' · '))}</small></div></div>
+<div class="card near">${badge(t)}<div><b>${esc(s.name)}</b><small>${sign(m.type,16)}${esc(roomName(m))}</small><small>${esc([far(d).replace(' away',''),d<3000&&'about '+walk+' min walk',ACCESS[t.access],holiday(s)&&s.closes!==1440?'':openNow(s)&&'Open now'].filter(Boolean).join(' · '))}</small></div></div>
 ${holiday(s)&&!(s.opens===0&&s.closes===1440)?'<p><b>It’s a holiday,</b> so it may be closed or have different hours.</p>':openNow(s)===false?`<p><b>It may be closed.</b> It usually opens at ${hm(s.opens)}.</p>`:''}
-${d>1500?'<p>That’s the closest one on Libang so far. A mall, gas station or fast food place may be nearer.</p>':''}
+${whyThis(o)}
 <div class="stack"><a class="btn go" href="${G_MAPS}dir/?api=1&destination=${+s.lat},${+s.lng}${d<1500?'&travelmode=walking':''}" target="_blank" rel="noopener" data-went="${esc(s.id)}">Take me there!</a>${d>1500?elsewhere:''}${hurry.length>1?`<button data-act="nownext">${turn+1<hurry.length?'Show another one':'Back to the first one'}</button>`:''}<button class="quiet" data-nowopen="${esc(s.id)}">See details</button></div>`);
 }
 $('ranks').addEventListener('close',()=>track());
