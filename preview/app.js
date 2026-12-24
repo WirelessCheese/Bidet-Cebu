@@ -649,7 +649,7 @@ async function takenAt(file){
 function choose(f){
   const pic={url:URL.createObjectURL(f),anon:S.pic?.anon||false};
   pic.ready=(async()=>{pic.gps=await takenAt(f);const blob=await shrink(f);blob.rude=await rude(blob);return blob})();
-  dropPic();S.pic=pic;draw();
+  dropPic();S.pic=pic;say('');draw();
   pic.ready.then(b=>{
     if(S.pic!==pic)return;if(b.rude){dropPic();draw();return say(RUDE)}
     if(b.faces){URL.revokeObjectURL(pic.url);pic.url=URL.createObjectURL(b);draw();say('We blurred a face in your photo, so nobody can be recognized.')}
