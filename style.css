@@ -272,3 +272,20 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 @keyframes wiggle{from{transform:rotate(-5deg) translateX(-3px)}to{transform:rotate(5deg) translateX(3px)}}
 .dancer i{position:absolute;width:11px;height:11px;border-radius:2px 50% 50%;rotate:45deg;background:#9beaf5;animation:sweat .9s ease-out infinite}.dancer i:nth-of-type(1){left:-12px;top:6px;--x:-22px}.dancer i:nth-of-type(2){right:-12px;top:0;--x:22px;animation-delay:.3s}.dancer i:nth-of-type(3){right:-16px;top:26px;--x:20px;animation-delay:.6s}
 @keyframes sweat{from{opacity:0;translate:0 6px;scale:.4}30%{opacity:1}to{opacity:0;translate:var(--x) -14px}}
+
+/* ranks, being there, photos posting on their own */
+.rk{display:flex;align-items:center;gap:4px;color:var(--main);font:700 17px "Baloo 2",Nunito,sans-serif;line-height:1.25}
+.rk button{position:relative;display:grid;place-items:center;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;font:800 15px Nunito,sans-serif;color:var(--main)}.rk button::after{content:"";position:absolute;inset:-9px}
+.ranks{margin-bottom:12px}.ranks .bar{grid-template-columns:1fr auto}
+#ranks{width:min(400px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:22px;border:0;border-radius:30px;background:var(--bg);color:var(--ink)}#ranks::backdrop{background:#0007}#ranks[open]{animation:toast .35s var(--spring)}
+#ranks h2{font-size:26px}#ranks p{margin:2px 0 10px}#ranks ol{list-style:none;margin:0 0 14px;padding:6px;border-radius:20px;background:var(--fill)}#ranks ol li{display:flex;justify-content:space-between;gap:12px;padding:6px 12px;border-radius:14px}#ranks li.on{background:var(--main);color:var(--on)}#ranks ul{margin:0 0 10px;padding-left:20px}#ranks ul li{margin:6px 0}#ranks .go{width:100%;margin-top:16px}
+@media(prefers-reduced-motion:reduce){#ranks[open]{animation:none}}
+.ishere{white-space:nowrap;display:inline-flex;align-items:center;min-height:48px;font-weight:700;color:var(--main)}
+.keep{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 14px}.keep small{flex:1 1 180px}
+#nearbox{margin-bottom:18px}.pin.mini svg{overflow:visible}
+#job{position:fixed;z-index:15;left:50%;translate:-50% 0;top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:8px 18px;min-height:44px;border-radius:24px;background:var(--ink);color:var(--bg);font-weight:700;white-space:nowrap;box-shadow:0 6px 20px #0005}#job[hidden],#cheer[hidden]{display:none}
+#job i{width:18px;height:18px;border-radius:50%;border:3px solid;border-right-color:transparent;animation:turn 1s linear infinite}@keyframes turn{to{rotate:360deg}}
+#job button{min-height:36px;padding:4px 14px;background:var(--bg);color:var(--ink)}#job.bad{padding-right:8px}
+#cheer{position:fixed;z-index:21;left:50%;top:calc(76px + env(safe-area-inset-top));translate:-50% 0;display:grid;justify-items:center;text-align:center;width:min(330px,calc(100vw - 40px));padding:22px 24px;border-radius:30px;background:var(--main);color:var(--on);box-shadow:0 14px 40px #0006;animation:toast .5s var(--spring)}#cheer b{font:800 32px/1.1 "Baloo 2",Nunito,sans-serif;margin:4px 0}#cheer small{font-size:16px;color:inherit}
+@media(prefers-reduced-motion:reduce){#cheer{animation:none}}
+@media(max-width:480px){.trio{gap:8px}.trio>*{padding-inline:15px!important}.trio>.ishere{padding-inline:6px!important}}
