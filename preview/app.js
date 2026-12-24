@@ -30,7 +30,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.15.1';
+const VERSION='0.15.2';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -672,7 +672,8 @@ function stamp(c,place){
   x.translate(w/2,h/2);x.rotate(-.42);x.lineWidth=f*.09;
   for(let y=-Math.ceil(d/row)*row,i=0;y<=d;y+=row,i++)for(let q=-Math.ceil(d/step)*step-(i%2?step/2:0);q<=d+step;q+=step){x.strokeStyle='rgba(0,0,0,.05)';x.strokeText(text,q,y);x.fillStyle='rgba(255,255,255,.065)';x.fillText(text,q,y)}
   x.setTransform(1,0,0,1,0,0);let n=m*.042;x.font=font(n);const long=x.measureText(text).width;if(long>w*.8){n*=w*.8/long;x.font=font(n)}
-  x.lineWidth=n*.16;x.strokeStyle='rgba(0,0,0,.22)';x.strokeText(text,w/2,h*.6);x.fillStyle='rgba(255,255,255,.62)';x.fillText(text,w/2,h*.6);
+  // The height depends on the place, so a copied photo usually shows both names instead of one on top of the other.
+  const at=h*(.36+[...place].reduce((v,ch)=>(v*31+ch.codePointAt(0))>>>0,7)%7*.055);x.lineWidth=n*.16;x.strokeStyle='rgba(0,0,0,.22)';x.strokeText(text,w/2,at);x.fillStyle='rgba(255,255,255,.62)';x.fillText(text,w/2,at);
   x.restore();
 }
 async function shrink(file,place){
