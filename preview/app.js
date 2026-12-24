@@ -164,7 +164,12 @@ function drawPins(){
 function bubble(g){
   const w=g.length>99?58:g.length>9?52:46,b=L.latLngBounds(g.map(s=>[s.lat,s.lng])),name=g.length+' places here. Tap to zoom in.';
   L.marker(b.getCenter(),{title:name,alt:name,zIndexOffset:500,icon:L.divIcon({className:'many',iconSize:[w,w],html:`<span>${g.length}</span>`})})
-    .on('click',()=>map.setView(b.getCenter(),Math.min(map.getMaxZoom(),Math.max(map.getZoom()+1,Math.min(map.getMaxZoom(),map.getBoundsZoom(b,false,L.point(110,innerWidth<680?250:150))))),{animate:!still.matches})).addTo(pins);
+    .on('click',()=>split(b)).addTo(pins);
+}
+// Zooms in until they fit between the search bar and the list.
+function split(b){
+  const top=innerWidth<680?130:50,bottom=50,max=map.getMaxZoom(),z=Math.min(max,Math.max(map.getZoom()+1,Math.min(max,map.getBoundsZoom(b,false,L.point(90,top+bottom)))));
+  map.setView(map.unproject(map.project(b.getCenter(),z).subtract([0,(top-bottom)/2]),z),z,{animate:!still.matches});
 }
 function pin(s,dim){
   const t=sum(s),big=s.id===S.id&&S.view!=='list',w=big?48:36,h=w*1.3,fall=landed.get(s.id)!==big;landed.set(s.id,big);
