@@ -30,7 +30,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.14.0';
+const VERSION='0.14.1';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -347,19 +347,27 @@ const visits=()=>read1('here').filter(v=>Date.now()-v.t<WEEK),wasAt=id=>visits()
 const close=(at,x)=>L.latLng(at.lat,at.lng).distanceTo([x.lat,x.lng])-Math.min(at.acc||0,100)<=200;
 const closeTo=x=>!!me&&Date.now()-(me.t||0)<180000&&close(me,x);
 const addVisit=(id,asked=false)=>write1('here',[...visits().filter(v=>v.spot!==id),{spot:id,t:Date.now(),asked}]);
-const hereBtn=s=>wasAt(s.id)?'<span class="ishere">✓ Been here</span>':`<button data-here="${esc(s.id)}">I’m here</button>`;
+const ratedAt=id=>revs.some(r=>r.mine&&rooms.find(m=>m.id===r.room)?.spot===id);
+const hereBtn=s=>ratedAt(s.id)?'':wasAt(s.id)?'<span class="ishere">✓ Saved</span>':`<button data-here="${esc(s.id)}">Rate later</button>`;
 const askWhere=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const at={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(!me||at.acc<=me.acc||at.t-(me.t||0)>120000)me=at;ok(at)},no,{enableHighAccuracy:true,timeout:15000,maximumAge:0}):no(new Error('no location')));
 async function imHere(id){
-  const b=last,s=spots.find(x=>x.id===id);if(!s)return;
+  const b=last,html=b?.textContent,s=spots.find(x=>x.id===id);if(!s)return;
   if(!closeTo(s)){
     if(b){b.disabled=true;b.textContent='Checking…'}
-    let at;try{at=await askWhere()}catch(e){oops('here',e);if(b?.isConnected){b.disabled=false;b.textContent='I’m here'}return say(e.code===1?'Location is blocked for this site. Allow it in your browser’s settings, then try again.':'Couldn’t get your location. Move near a window or outside, then try again.')}
-    if(!close(at,s)){if(b?.isConnected){b.disabled=false;b.textContent='I’m here'}return say(`You seem to be ${far(L.latLng(at.lat,at.lng).distanceTo([s.lat,s.lng]))} from ${s.name}. Tap this when you’re there.`.replace(' away from',' from'))}
+    let at;try{at=await askWhere()}catch(e){oops('here',e);if(b?.isConnected){b.disabled=false;b.textContent=html}return say(e.code===1?'Location is blocked for this site. Allow it in your browser’s settings, then try again.':'Couldn’t get your location. Move near a window or outside, then try again.')}
+    if(!close(at,s)){if(b?.isConnected){b.disabled=false;b.textContent=html}return say(`You seem to be ${far(L.latLng(at.lat,at.lng).distanceTo([s.lat,s.lng]))} from ${s.name}. Tap this while you’re there.`.replace(' away from',' from'))}
   }
-  addVisit(id);if(S.view==='form'){S.draft.near=true;$('nearbox')?.replaceWith(Object.assign(document.createElement('p'),{className:'card',textContent:'✓ You’re here, so this counts for your rank.'}));return}
-  const old=revs.filter(r=>r.mine&&rooms.find(m=>m.id===r.room)?.spot===id);
-  if(old.length&&user?.points!=null)try{await Promise.all(old.map(r=>store.markNear(r.room)));await refresh();fresh();note('Got it. Your rating here counts for your rank.');return rankUp(true)}catch(e){oops('near',e)}
-  fresh();note('Got it. Rate it now or any time this week, and it counts for your rank.');
+  if(S.view==='form')return thereNow();
+  addVisit(id);fresh();note('Saved. Finish your rating from the list any time this week.');
+}
+function thereNow(){
+  const same=!unsaved();S.draft.near=true;if(same)started=JSON.stringify(S.draft);
+  $('nearbox')?.replaceWith(Object.assign(document.createElement('p'),{className:'card',textContent:'✓ You’re there, so this counts for your rank.'}));
+}
+// If location is already allowed, check quietly instead of asking.
+function quietCheck(id){
+  const d=S.draft,s=spots.find(x=>x.id===id);if(!s||d.near)return;
+  navigator.permissions?.query({name:'geolocation'}).then(async p=>{if(p.state!=='granted')return;const at=await askWhere();if(S.draft===d&&S.view==='form'&&close(at,s))thereNow()}).catch(()=>{});
 }
 /* spots saved to finish later, only on this device */
 const laters=()=>read1('spots');
@@ -375,7 +383,7 @@ function drawLaters(){
 }
 // Small reminders on top of the list: unfinished spots, places you said you were at, and where the emergency button sent you.
 function todo(){
-  const out=[],rated=id=>revs.some(r=>r.mine&&rooms.find(m=>m.id===r.room)?.spot===id),card=(t,p,btn,k,id)=>out.push(`<div class="card nag"><b>${t}</b>${p?`<p>${p}</p>`:''}<div class="acts">${btn}<button class="quiet" data-forget="${k}" data-id="${esc(id)}">${k==='spots'?'Remove':'No thanks'}</button></div></div>`);
+  const out=[],rated=ratedAt,card=(t,p,btn,k,id)=>out.push(`<div class="card nag"><b>${t}</b>${p?`<p>${p}</p>`:''}<div class="acts">${btn}<button class="quiet" data-forget="${k}" data-id="${esc(id)}">${k==='spots'?'Remove':'No thanks'}</button></div></div>`);
   const w=read1('went').find(w=>Date.now()-w.t<864e5),ws=w&&spots.find(s=>s.id===w.spot);
   if(ws&&!rated(ws.id)&&Date.now()-w.t>WAIT)card('Did you make it?',`Tell others how the CR at ${esc(ws.name)} was.`,`<button class="go" data-todo="${esc(ws.id)}">Yes, rate it</button>`,'went',ws.id);
   for(const x of laters())card('Finish adding '+(x.name?esc(x.name):'your saved spot'),'Saved '+day(x.t)+'. Only you can see it.',`<button class="go" data-finish="${esc(x.id)}">Finish it</button>`,'spots',x.id);
@@ -459,7 +467,7 @@ function detail(){
   const t=sum(s),rs=inSpot(s.id).sort((a,b)=>(stat(b).score??-1)-(stat(a).score??-1)),posts=[...rs,...rs.flatMap(m=>[...revs,...pics].filter(p=>p.room===m.id))];
   return`<button data-act="back">Back to the list</button>
 <div class="head">${badge(t)}<div><h2>${esc(s.name)}</h2><small>${esc([areaOf(s),far(meters(s.lat,s.lng))].filter(Boolean).join(' · '))}</small></div></div>
-<div class="acts"><a href="https://www.google.com/maps/dir/?api=1&destination=${+s.lat},${+s.lng}" target="_blank" rel="noopener">Directions</a><button data-act="share">${G.share} Share</button>${hereBtn(s)}</div>
+<div class="acts trio"><a href="https://www.google.com/maps/dir/?api=1&destination=${+s.lat},${+s.lng}" target="_blank" rel="noopener">Directions</a><button data-act="share">${G.share} Share</button>${hereBtn(s)}</div>
 ${rs.length===1?roomBody(rs[0]):rs.length?`<h3>${rs.length} CRs here</h3>${rs.map(m=>roomRow(m,'data-room')).join('')}`:'<p>No CRs listed here yet.</p>'}
 ${manage((rs.length===1?roomTools(rs[0]):'')+(s.mine||user?.admin?`<button data-edit="spot" data-id="${esc(s.id)}">Edit name</button><button data-move="${esc(s.id)}">Move pin</button>`:'')+(user?.admin&&spots.length>1?'<button data-merge="spot">Merge with another place</button>':'')+(canDrop(s,posts)?ask('spot',s.id,'Delete this place','Yes, delete it with everything in it'):''),'<button data-act="newroom">Add another CR here</button>')}
 ${s.mine||user?.admin?'':`<p class="wrong"><button class="flag" data-rep="spot" data-id="${esc(s.id)}">${flag}Report this place</button></p>`}`;
@@ -483,15 +491,19 @@ async function openUser(name){
 }
 function rankCard(n){
   const next=RANKS[rankNo(n)];
-  return`<div class="card ranks"><b>${next?'Next rank: '+next[1]:'You’re at the very top'}</b><div class="bar"><i style="--w:${next?n/next[0]*100:100}%"></i><b>${n}${next?'/'+next[0]:''}</b></div>
-<details><summary>How ranks work</summary><ol>${RANKS.map(([k,t],i)=>`<li${i===rankNo(n)-1?' class="on"':''}><b>${t}</b><span>${k} ${k===1?'CR':'CRs'}</span></li>`).join('')}</ol>
-<p>A CR counts when you rate it with your name on it and one of these is true:</p><ul><li>You were there. Rate it on the spot, or tap <b>I’m here</b> and rate it later.</li><li>Someone vouches for your rating. Their account has to be a week old, and they must have rated a CR too.</li></ul>
-<p>Up to 3 CRs in one place and 5 a day count. Photos and anonymous ratings don’t add to your rank.</p></details></div>`;
+  return`<div class="card ranks"><b>${next?'Next rank: '+next[1]:'You’re at the very top'}</b><div class="bar"><i style="--w:${next?n/next[0]*100:100}%"></i><b>${n}${next?'/'+next[0]:''}</b></div></div>`;
+}
+function ranks(){
+  const on=user?.points==null?0:rankNo(user.points),d=$('ranks');
+  $('ranksbody').innerHTML=`<h2>How ranks work</h2><p>Rate CRs to rank up.</p><ol>${RANKS.map(([k,t],i)=>`<li${i===on-1?' class="on"':''}><b>${t}</b><span>${k} ${k===1?'CR':'CRs'}</span></li>`).join('')}</ol>
+<ul><li><b>Rate it while you’re there.</b> No time? Tap <b>Rate later</b> and finish at home.</li><li><b>Rated from home?</b> It counts once someone vouches for it.</li><li><b>Anonymous ratings</b> don’t count.</li></ul>
+<small>Up to 5 CRs a day and 3 in one place. Vouches from accounts under a week old don’t count yet.</small>`;
+  d.showModal();d.scrollTop=0;track();
 }
 function person(){
   const p=S.person,mine=p.mine,list=revs.filter(r=>mine?r.mine:!r.anon&&r.author===p.username).sort((a,b)=>b.at-a.at),named=list.filter(r=>!r.anon).length;
   const step=(n,of,t)=>`<div class="bar"><span>${t}</span><i style="--w:${Math.min(100,n/of*100)}%"></i><b>${n}/${of}</b></div>`;
-  return`<button data-act="undo">Back</button><div class="head" style="margin-top:12px">${face(p.avatar,p.username,64)}<div><h2>${esc(p.username)}</h2>${tag(p.badge)}${rankName(p.points)?`<b class="rk">${rankName(p.points)}</b>`:''}<small style="display:block">Joined ${new Date(p.joined).toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</small></div></div>
+  return`<button data-act="undo">Back</button><div class="head" style="margin-top:12px">${face(p.avatar,p.username,64)}<div><h2>${esc(p.username)}</h2>${tag(p.badge)}${rankName(p.points)||(mine&&p.points!=null)?`<div class="rk"><b>${rankName(p.points)||'No rank yet'}</b><button data-act="ranks" aria-label="How ranks work">?</button></div>`:''}<small style="display:block">Joined ${new Date(p.joined).toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</small></div></div>
 <p>${named} ${named===1?'rating':'ratings'} · ${p.vouches} ${p.vouches==1?'vouch':'vouches'}</p>
 ${mine&&p.points!=null?rankCard(+p.points):''}
 ${(mine||user?.admin)&&!p.badge?`<div class="card"><b>${mine?'Your way':'Progress'} to Trusted</b>${step(p.people,5,'People')}${step(p.ratings,3,'Ratings')}${step(p.places,3,'Places')}<small>Counts vouches on named ratings, from people who joined at least a week ago and have rated a CR themselves.</small></div>`:''}
@@ -779,7 +791,7 @@ ${map.getCenter().distanceTo(HOME)>60000?'':`<h3>Jump to an area</h3><div class=
 <small>In Google Maps, press and hold on the building to see its coordinates.</small>`}
 const DROP='<svg width="52" height="62" viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2C27 12 37 20 37 30a17 17 0 0 1-34 0C3 20 13 12 20 2z"/></svg>';
 // Only offered when it would change something.
-const nearBox=(d,s)=>user?.points==null||revs.some(r=>r.mine&&r.room===d.room)||d.near||(s?wasAt(s.id)||closeTo(s):false)||!s?'':`<div class="card" id="nearbox"><b>Are you there now?</b><p>Ratings from the spot count for your rank. If you’re not, someone can vouch for it later.</p><div class="acts"><button type="button" data-here="${esc(s.id)}">I’m here</button></div></div>`;
+const nearBox=(d,s)=>user?.points==null||d.near||(s?wasAt(s.id)||closeTo(s):false)||!s?'':`<div class="card" id="nearbox"><b>Are you there now?</b><p>Ratings you make there count for your rank.</p><div class="acts"><button type="button" data-here="${esc(s.id)}">Yes, check my location</button></div></div>`;
 function form(){
   const d=S.draft,opt=(k,o)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${d[k]===v?' checked':''}>${n}</label>`).join('');
   const m=rooms.find(x=>x.id===d.room),s=spots.find(x=>x.id===d.spot);
@@ -825,7 +837,7 @@ function draw(){
 const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,tools:false,...o,view:v};if(o?.draft)started=JSON.stringify(o.draft);say('');draw();$('panel').scrollTop=0;enter();track()};
 /* The phone's own Back button. The browser keeps one step for each level: list, place, CR, and anything opened on top. */
 let base={v:'list'},deep=history.state?.d||0,moving1=false,queued=false,started='',warned=0;
-const levels=()=>{const a=[{v:'list'}];if(base.v!=='list')a.push({v:'detail',id:base.id});if(base.v==='room')a.push({v:'room',id:base.id,room:base.room});if(!['list','detail','room'].includes(S.view))a.push({v:'other'});else if($('now').open)a.push({v:'other'});return a};
+const levels=()=>{const a=[{v:'list'}];if(base.v!=='list')a.push({v:'detail',id:base.id});if(base.v==='room')a.push({v:'room',id:base.id,room:base.room});if(!['list','detail','room'].includes(S.view))a.push({v:'other'});else if($('now').open||$('ranks').open)a.push({v:'other'});return a};
 const linkTo=x=>location.pathname+location.search+(x?.v==='detail'?'#place='+x.id:x?.v==='room'?'#cr='+x.room:'');
 function track(){
   if(['list','detail','room'].includes(S.view))base={v:S.view,id:S.id,room:S.room};
@@ -843,6 +855,7 @@ addEventListener('popstate',e=>{
   if(!e.state&&followLink())return;
   deep=e.state?.d||0;if(moving1){moving1=false;return record()}
   if($('big').open){$('big').close();return record()}
+  if($('ranks').open)return $('ranks').close();
   if($('now').open)return $('now').close();
   if(busy)return record();
   if(unsaved()&&Date.now()-warned>8000){warned=Date.now();say('Your rating isn’t saved yet. Go back again to leave without saving.');return record()}
@@ -892,6 +905,8 @@ function nowPick(){
 ${d>1500?'<p>That’s the closest one on Libang so far. A mall, gas station or fast food place may be nearer.</p>':''}
 <div class="stack"><a class="btn go" href="${G_MAPS}dir/?api=1&destination=${+s.lat},${+s.lng}${d<1500?'&travelmode=walking':''}" target="_blank" rel="noopener" data-went="${esc(s.id)}">Take me there!</a>${d>1500?elsewhere:''}${hurry.length>1?`<button data-act="nownext">${turn+1<hurry.length?'Show another one':'Back to the first one'}</button>`:''}<button class="quiet" data-nowopen="${esc(s.id)}">See details</button></div>`);
 }
+$('ranks').addEventListener('close',()=>track());
+$('ranks').addEventListener('click',e=>{if(e.target===$('ranks'))$('ranks').close()});
 $('now').addEventListener('close',()=>{ask1++;track();if(S.view==='list')fresh()});
 async function share(){
   const room=S.view==='room'&&rooms.find(m=>m.id===S.room),s=spots.find(x=>x.id===S.id);if(!s)return;
@@ -931,9 +946,9 @@ const add=()=>{if(gate({act:'add'})){best=picked=null;go('place',{id:null,room:n
   if(watch!=null)locate();else navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted'&&S.view==='place')locate()}).catch(()=>{})}};
 function rate(id){
   if(!gate({act:'rate',id}))return;const m=rooms.find(x=>x.id===id),r=revs.find(x=>x.room===id&&x.mine);
-  go('form',{id:m.spot,room:id,draft:{...blank,...r,got:gotFrom(r?.has),fee:r?.fee??'',room:id,spot:m.spot}});
+  go('form',{id:m.spot,room:id,draft:{...blank,...r,got:gotFrom(r?.has),fee:r?.fee??'',room:id,spot:m.spot}});quietCheck(m.spot);
 }
-const newroom=()=>{const id=S.id;if(gate({act:'newroom',id}))go('form',{room:null,draft:{...blank,spot:id,newRoom:true}})};
+const newroom=()=>{const id=S.id;if(gate({act:'newroom',id}))go('form',{room:null,draft:{...blank,spot:id,newRoom:true}}),quietCheck(id)};
 const addPhoto=id=>{if(gate({act:'open',id})){getJudge().catch(()=>{});getFinder().catch(()=>{});go('photo',{id:rooms.find(m=>m.id===id).spot,room:id,after:false})}};
 const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,access:'free',fee:'',text:'',anon:false,got:[]};
 function why(e){
@@ -1144,7 +1159,7 @@ document.addEventListener('click',e=>{
     debug,
 back:()=>go('list',{id:null,room:null}),tools:foldTools,share,sharesite:shareSite,emergency,nownext:()=>{turn=(turn+1)%hurry.length;nowPick()},nowclose:()=>$('now').close(),clear:()=>{$('q').value='';setPref('who','any');go('list',{q:'',fil:[]})},
     cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
-    here,keepspot:()=>here(true),retry:()=>jobs.filter(j=>j.bad).forEach(runJob),drop:()=>{jobs=jobs.filter(j=>!j.bad);pill()}
+    ranks,ranksclose:()=>$('ranks').close(),here,keepspot:()=>here(true),retry:()=>jobs.filter(j=>j.bad).forEach(runJob),drop:()=>{jobs=jobs.filter(j=>!j.bad);pill()}
   })[D.act]?.();
 });
 document.addEventListener('click',e=>{const x=e.target.closest('[data-went]');if(x)write1('went',[{spot:x.dataset.went,t:Date.now()}]);if(e.target.closest('#cheer'))$('cheer').hidden=true});
