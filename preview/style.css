@@ -29,7 +29,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 
 #panel{flex:1;overflow-y:auto;background:var(--bg);padding:14px 16px max(20px,env(safe-area-inset-bottom));min-height:0}
 #tools{display:grid;gap:10px;margin-bottom:6px}
-input[type=text],input[type=search],input[type=number],select,textarea{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:9px 12px}
+input[type=text],input[type=search],input[type=number],input[type=time],select,textarea{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:9px 12px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:3px;margin:-3px;scrollbar-width:none}.chips button{flex:none;border-radius:22px;font-weight:500;font-size:15px}.chips [aria-pressed=true]{background:var(--main);color:var(--on);border-color:var(--main)}
 .wrap{flex-wrap:wrap}
 .row{display:flex;gap:12px;align-items:center;width:100%;text-align:start;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 2px;font-weight:400}
@@ -103,7 +103,7 @@ button.go:active,.btn.go:active{transform:translateY(4px);box-shadow:0 0 0 var(-
 button:not(.go):active,.acts a:active{transform:scale(.92)}
 button.bad{background:light-dark(#ffece8,#43211c)}
 .quiet,.name{background:none;border-radius:12px}.name{font-weight:800}
-input[type=text],input[type=search],input[type=number],select,textarea{border:2px solid transparent;border-radius:18px;background:var(--fill);min-height:52px;padding:11px 16px;font-weight:700}
+input[type=text],input[type=search],input[type=number],input[type=time],select,textarea{border:2px solid transparent;border-radius:18px;background:var(--fill);min-height:52px;padding:11px 16px;font-weight:700}
 input:focus,select:focus,textarea:focus{border-color:var(--main);outline:0}::placeholder{color:var(--soft);font-weight:500;opacity:1}
 .card,.reveal,.prev,.ph,#msg{border-radius:24px}.card{border:0;background:var(--fill);padding:14px 18px}
 .reveal{border:0;background:var(--fill);padding:26px 14px}.reveal .cam{width:34px;height:34px;color:var(--main)}
@@ -289,3 +289,9 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 #cheer{position:fixed;z-index:21;left:50%;top:calc(76px + env(safe-area-inset-top));translate:-50% 0;display:grid;justify-items:center;text-align:center;width:min(330px,calc(100vw - 40px));padding:22px 24px;border-radius:30px;background:var(--main);color:var(--on);box-shadow:0 14px 40px #0006;animation:toast .5s var(--spring)}#cheer b{font:800 32px/1.1 "Baloo 2",Nunito,sans-serif;margin:4px 0}#cheer small{font-size:16px;color:inherit}
 @media(prefers-reduced-motion:reduce){#cheer{animation:none}}
 @media(max-width:480px){.trio{gap:8px}.trio>*{padding-inline:15px!important}.trio>.ishere{padding-inline:6px!important}}
+
+/* opening hours and "still true?" */
+.hours{margin:0 0 6px}.hours .quiet{padding-inline:0}.isopen{color:light-dark(#17703a,#7fdc9f)}.isshut{color:light-dark(#b5301c,#ff9d8a)}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:12px}.times[hidden]{display:none}.times input{width:100%;min-width:0}
+.still{margin:12px 0;padding:12px 16px;border-radius:20px;background:var(--fill)}.still>b,.still>small{display:block}.still div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.still span{font-weight:700;margin-right:auto}.still button{min-height:44px;padding:6px 16px;background:var(--bg)}.still [aria-pressed=true]{background:var(--main);color:var(--on)}
+input[type=time]{-webkit-appearance:none;appearance:none;display:block;text-align:left}
