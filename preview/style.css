@@ -234,4 +234,13 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 }
 /* several places in one spot */
 .many{display:grid;place-items:center;border-radius:50%;background:var(--ink);color:var(--bg);border:3px solid var(--bg);box-shadow:0 3px 8px #0006;font:700 20px/1 "Baloo 2",Nunito,sans-serif}.many span{padding-top:3px}
-.got{margin:14px 0 0}.got p{margin:2px 0}.got .no{color:var(--soft)}.hint{margin:-4px 0 8px}.tick label[hidden]{display:none}
+.got{margin:14px 0 0}.got p{margin:2px 0}.got .no{color:var(--soft)}.tick label[hidden]{display:none}
+
+/* an even grid, so nothing jumps around */
+.has{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.has label{min-height:56px;line-height:1.2;font-size:15px;padding:6px}
+.has label:nth-child(4):not([hidden])~label:last-child{grid-column:1/-1;min-height:46px}
+/* editing, behind one button */
+.manage{display:grid;gap:2px;background:var(--fill);border-radius:24px;padding:6px;animation:rise .3s var(--spring)}.manage button{width:100%;text-align:start;background:none;border-radius:18px;padding-inline:16px}.manage .acts{margin:0;padding:6px;display:grid}.manage .acts button{text-align:center;background:var(--bg)}
+.rev>button.bad{background:none;padding:4px 0;min-height:40px;font-size:15px}
+/* no hairlines between map pictures at in-between zooms */
+.leaflet-container img.leaflet-tile{width:256.6px!important;height:256.6px!important}
