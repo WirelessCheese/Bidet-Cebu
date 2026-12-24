@@ -30,7 +30,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.14.1';
+const VERSION='0.14.2';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -348,7 +348,14 @@ const close=(at,x)=>L.latLng(at.lat,at.lng).distanceTo([x.lat,x.lng])-Math.min(a
 const closeTo=x=>!!me&&Date.now()-(me.t||0)<180000&&close(me,x);
 const addVisit=(id,asked=false)=>write1('here',[...visits().filter(v=>v.spot!==id),{spot:id,t:Date.now(),asked}]);
 const ratedAt=id=>revs.some(r=>r.mine&&rooms.find(m=>m.id===r.room)?.spot===id);
-const hereBtn=s=>ratedAt(s.id)?'':wasAt(s.id)?'<span class="ishere">✓ Saved</span>':`<button data-here="${esc(s.id)}">Rate later</button>`;
+const hereBtn=s=>ratedAt(s.id)?'':wasAt(s.id)?'<span class="ishere">✓ Saved</span>':closeTo(s)?`<button data-here="${esc(s.id)}">Rate later</button>`:'';
+// Never brings up the location question by itself.
+const allowed=async()=>!!me||watch!=null||(await navigator.permissions?.query({name:'geolocation'}).catch(()=>null))?.state==='granted';
+// "Rate later" only shows while you're at the place, so look when one is opened.
+async function lookNear(){
+  const id=S.id,s=spots.find(x=>x.id===id);if(!s||closeTo(s)||wasAt(id)||ratedAt(id))return;
+  try{if(await allowed()){await askWhere();if(S.id===id&&closeTo(s)&&['detail','room'].includes(S.view))fresh()}}catch{}
+}
 const askWhere=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const at={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(!me||at.acc<=me.acc||at.t-(me.t||0)>120000)me=at;ok(at)},no,{enableHighAccuracy:true,timeout:15000,maximumAge:0}):no(new Error('no location')));
 async function imHere(id){
   const b=last,html=b?.textContent,s=spots.find(x=>x.id===id);if(!s)return;
@@ -367,7 +374,7 @@ function thereNow(){
 // If location is already allowed, check quietly instead of asking.
 function quietCheck(id){
   const d=S.draft,s=spots.find(x=>x.id===id);if(!s||d.near)return;
-  navigator.permissions?.query({name:'geolocation'}).then(async p=>{if(p.state!=='granted')return;const at=await askWhere();if(S.draft===d&&S.view==='form'&&close(at,s))thereNow()}).catch(()=>{});
+  allowed().then(async ok=>{if(!ok)return;const at=await askWhere();if(S.draft===d&&S.view==='form'&&close(at,s))thereNow()}).catch(()=>{});
 }
 /* spots saved to finish later, only on this device */
 const laters=()=>read1('spots');
@@ -496,8 +503,8 @@ function rankCard(n){
 function ranks(){
   const on=user?.points==null?0:rankNo(user.points),d=$('ranks');
   $('ranksbody').innerHTML=`<h2>How ranks work</h2><p>Rate CRs to rank up.</p><ol>${RANKS.map(([k,t],i)=>`<li${i===on-1?' class="on"':''}><b>${t}</b><span>${k} ${k===1?'CR':'CRs'}</span></li>`).join('')}</ol>
-<ul><li><b>Rate it while you’re there.</b> No time? Tap <b>Rate later</b> and finish at home.</li><li><b>Rated from home?</b> It counts once someone vouches for it.</li><li><b>Anonymous ratings</b> don’t count.</li></ul>
-<small>Up to 5 CRs a day and 3 in one place. Vouches from accounts under a week old don’t count yet.</small>`;
+<ul><li><b>Rate it while you’re there.</b> No time? Tap <b>Rate later</b> before you leave, then finish at home.</li><li><b>Rated from home?</b> It counts once someone vouches for it.</li><li><b>Anonymous ratings</b> don’t count.</li></ul>
+<small><b>Rate later</b> only shows when you’re near the CR and location is on. Up to 5 CRs a day and 3 in one place. Vouches from accounts under a week old don’t count yet.</small>`;
   d.showModal();d.scrollTop=0;track();
 }
 function person(){
@@ -834,7 +841,7 @@ function draw(){
   up.hidden=!has;if(has){Object.assign(up.dataset,old.dataset);up.setAttribute('aria-label',old.textContent);old.remove()}
   document.querySelectorAll('[data-load]').forEach(x=>eye.observe(x));spotName();
 }
-const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,tools:false,...o,view:v};if(o?.draft)started=JSON.stringify(o.draft);say('');draw();$('panel').scrollTop=0;enter();track()};
+const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,tools:false,...o,view:v};if(o?.draft)started=JSON.stringify(o.draft);say('');draw();$('panel').scrollTop=0;enter();track();if(v==='detail'||v==='room')lookNear()};
 /* The phone's own Back button. The browser keeps one step for each level: list, place, CR, and anything opened on top. */
 let base={v:'list'},deep=history.state?.d||0,moving1=false,queued=false,started='',warned=0;
 const levels=()=>{const a=[{v:'list'}];if(base.v!=='list')a.push({v:'detail',id:base.id});if(base.v==='room')a.push({v:'room',id:base.id,room:base.room});if(!['list','detail','room'].includes(S.view))a.push({v:'other'});else if($('now').open||$('ranks').open)a.push({v:'other'});return a};
