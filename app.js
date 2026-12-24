@@ -26,7 +26,7 @@ const REASON={photo:{nude:'Nudity or sexual',gore:'Blood or gore',person:'Shows 
   review:{words:'Flagged by the word filter',spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.13.2';
+const VERSION='0.13.3';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -696,10 +696,11 @@ function tooSoon(then){
   if(account0==='checking'){waiting=then;say('One moment, getting your account…')}else say('Your account couldn’t be reached. Check your internet and reload.');
   return true;
 }
+const foot=()=>`<div class="foot"><button data-act="sharesite">${G.share} Share Libang</button>${asApp()?'':'<button data-act="installhelp">Get the app</button>'}<button data-act="settings">Settings</button>${user?.admin?'<button data-act="debug">Copy debug info</button>':''}<small id="ver">Version ${VERSION}</small><a href="privacy.html">Privacy</a></div>`;
 function draw(){
   const v=S.view;document.body.dataset.view=v;document.body.classList.toggle('placing',v==='place');document.body.classList.toggle('rating',!['list','detail','room','place'].includes(v));
   $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;meButton();$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';$('sos').hidden=v!=='list'||!spots.length;$('sosman').innerHTML=sign(who0()==='any'?'Men':who0(),24);
-  chips();$('body').innerHTML=(v==='list'?nag():'')+{list,detail,room,place,pick,same,form,person,photo,report,reports,bans,edit,merge,settings,install,signin,account}[v]()+(v==='list'?`<div class="foot"><small id="ver">Version ${VERSION}</small><button data-act="settings">Settings</button>${asApp()?'':'<button data-act="installhelp">Get the app</button>'}${user?.admin?'<button data-act="debug">Copy debug info</button>':''}<a href="privacy.html">Privacy</a></div>`:'');drawPins();
+  chips();$('body').innerHTML=(v==='list'?nag():'')+{list,detail,room,place,pick,same,form,person,photo,report,reports,bans,edit,merge,settings,install,signin,account}[v]()+(v==='list'?foot():'');drawPins();
   // The way back sits beside the handle, outside the part that scrolls.
   const old=$('body').firstElementChild,up=$('up'),has=old?.matches('button')&&/^Back/.test(old.textContent);
   for(const x of Object.keys(up.dataset))delete up.dataset[x];
@@ -780,9 +781,14 @@ $('now').addEventListener('close',()=>{ask1++;track()});
 async function share(){
   const room=S.view==='room'&&rooms.find(m=>m.id===S.room),s=spots.find(x=>x.id===S.id);if(!s)return;
   const t=room?stat(room):sum(s),url=location.origin+location.pathname+(room?'#cr='+room.id:'#place='+s.id),text=(room?roomName(room)+' at ':'')+s.name+(t.score==null?'':', '+num(t.score)+' out of 5')+' on Libang';
-  if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:s.name,text,url})}catch(e){if(e.name==='AbortError')return}
-  try{await navigator.clipboard.writeText(url);note('Link copied. Paste it anywhere to share this '+(room?'CR.':'place.'))}catch{say(url)}
+  send(s.name,text,url,'this '+(room?'CR.':'place.'));
 }
+// Phones get their own share menu. Computers copy the link.
+async function send(title,text,url,what){
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title,text,url})}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);note('Link copied. Paste it anywhere to share '+what)}catch{say(url)}
+}
+const shareSite=()=>send('Libang','Find a good CR near you, and rate the ones you know','https://wirelesscheese.github.io/Bidet-Cebu/','Libang.');
 function open(id){if(sheet==='peek')setSheet('half');const s=spots.find(x=>x.id===id);go('detail',{id,room:null});if(s)glide([s.lat,s.lng],Math.max(gliding?gliding[1]:map.getZoom(),14))}
 // A place with a single CR shows it on the place's own page.
 function openRoom(id){const m=rooms.find(x=>x.id===id);if(!m)return go('list',{id:null});open(m.spot);if(inSpot(m.spot).length>1)go('room',{room:id})}
@@ -1011,7 +1017,7 @@ document.addEventListener('click',e=>{
     copylink:async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);note('Link copied. Paste it in '+(isIOS?'Safari.':'Chrome.'))}catch{say(u)}},domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
     signout:async()=>{await store.signOut();user=null;await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug,
-back:()=>go('list',{id:null,room:null}),tools:foldTools,share,emergency,nownext:()=>{turn=(turn+1)%hurry.length;nowPick()},nowclose:()=>$('now').close(),clear:()=>{$('q').value='';setPref('who','any');go('list',{q:'',fil:[]})},
+back:()=>go('list',{id:null,room:null}),tools:foldTools,share,sharesite:shareSite,emergency,nownext:()=>{turn=(turn+1)%hurry.length;nowPick()},nowclose:()=>$('now').close(),clear:()=>{$('q').value='';setPref('who','any');go('list',{q:'',fil:[]})},
     cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
     here
   })[D.act]?.();
@@ -1026,8 +1032,8 @@ for(const k of['contextmenu','dragstart'])document.addEventListener(k,e=>{if(e.t
 document.addEventListener('submit',e=>{e.preventDefault();({pform:saveProfile,eform:saveEdit,rform:sendReport,form:save})[e.target.id]?.()});
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.id==='q'){S.q=t.value;$('body').innerHTML=list();drawPins();return}
-  if(t.id==='who'){setPref('who',t.value);$('body').innerHTML=list();chips();drawPins();$('who').focus();return}
+  if(t.id==='q'){S.q=t.value;$('body').innerHTML=list()+foot();drawPins();return}
+  if(t.id==='who'){setPref('who',t.value);$('body').innerHTML=list()+foot();chips();drawPins();$('who').focus();return}
   if(t.id==='xy'){const m=t.value.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);if(m){onMap(+m[1],+m[2])?(say(''),glide([+m[1],+m[2]],18)):say('Those coordinates don’t look right.')}return}
   if(t.name?.startsWith('set-')){setPref(t.name.slice(4),t.value);theme();return}
   if(S.view==='edit'){if(t.id==='ename')S.ed.name=t.value;if(t.id==='eplace')S.ed.place=t.value;if(/^e(type|layout|urinals)$/.test(t.name)){S.ed[t.name.slice(1)]=t.value;$('ubox').hidden=!canUrinal(S.ed.type,S.ed.layout)}return}
