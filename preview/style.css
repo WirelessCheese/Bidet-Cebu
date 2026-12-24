@@ -254,12 +254,12 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 .ph.mine{height:clamp(240px,42vh,440px);margin:0 0 16px}
 #msg{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 18px;font-weight:700}#msgtext{flex:1;overflow-wrap:anywhere}#msgx{flex:none;display:grid;place-items:center;width:44px;min-height:44px;padding:0;border-radius:50%;background:none;color:inherit}
 
-/* I need one NOW: a big red button on a yellow plate */
-#sos{position:absolute;z-index:2;right:14px;bottom:56px;width:84px;height:84px;min-height:0;padding:0 0 7px;border:0;border-radius:50%;background:#ffcb2e;box-shadow:0 5px 16px #0007;color:#fff}
-#sos span{display:grid;place-content:center;width:70px;height:70px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 38% 26%,#ff7a63,#e02a14 46%,#bd1b08);box-shadow:0 7px 0 #7f1005;font:800 13px/1.05 "Baloo 2",Nunito,sans-serif;text-align:center;transition:transform .09s,box-shadow .09s}#sos b{display:block;font-size:18px;line-height:1}
-#sos:active{transform:none!important}#sos:active span{transform:translateY(6px);box-shadow:0 1px 0 #7f1005}
-@media(min-width:680px){#sos{right:auto;left:168px;bottom:16px}}
-#now{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden auto;background:#b51f0c;color:#fff}#now::backdrop{background:#0009}
+/* I need one NOW: the same shape as Add a CR, in red */
+#sos{position:absolute;z-index:2;right:12px;bottom:56px;display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 18px 8px 14px;border-radius:24px;background:#e0371f;color:#fff;box-shadow:0 4px 0 #a3200e,0 8px 18px #0005;font-weight:800;white-space:nowrap;transition-duration:.1s}
+#sos:active{transform:translateY(4px)!important;box-shadow:0 0 0 #a3200e,0 3px 8px #0005}#sosman{display:block;transform-origin:50% 100%}#sos:is(:hover,:active) #sosman{animation:wiggle .2s ease-in-out infinite alternate}
+@media(max-width:679px){#find{bottom:52px}}
+@media(min-width:680px){#sos{right:auto;left:162px;bottom:20px}}
+#now{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden auto;background:#c72c16;color:#fff}#now::backdrop{background:#0009}
 #now[open]{animation:slam .32s cubic-bezier(.2,.9,.3,1.1)}@keyframes slam{from{opacity:0;transform:scale(1.08)}}
 .siren{position:absolute;left:50%;top:45%;width:220vmax;height:220vmax;margin:-110vmax;border-radius:50%;background:conic-gradient(#ff6a4d88,#0000 60deg 180deg,#ff6a4d88 180deg,#0000 240deg);opacity:.0;transition:opacity .3s;pointer-events:none}.busy .siren{opacity:1;animation:sweep 2.6s linear infinite}@keyframes sweep{to{transform:rotate(1turn)}}
 #nowbody{position:relative;box-sizing:border-box;min-height:100%;max-width:440px;margin:0 auto;padding:max(64px,env(safe-area-inset-top)) 22px max(28px,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center;text-align:center}
