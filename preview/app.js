@@ -30,7 +30,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.15.0';
+const VERSION='0.15.1';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -663,7 +663,19 @@ function look1(c){
     return flat>90?null:s;
   }catch(e){oops('print',e);return null}
 }
-async function shrink(file){
+// Writes the place on the photo, so a copy posted somewhere else gives itself away. One line people can read, and a faint pattern everywhere else.
+function stamp(c,place){
+  const x=c.getContext('2d'),w=c.width,h=c.height,m=Math.min(w,h),name=place.length>34?place.slice(0,33).trim()+'…':place,text='Libang · '+name;
+  x.save();x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+  const f=Math.max(11,m*.03),font=n=>`800 ${n}px Nunito,sans-serif`;x.font=font(f);
+  const step=x.measureText(text).width+f*2.2,row=f*4.2,d=Math.hypot(w,h)/2;
+  x.translate(w/2,h/2);x.rotate(-.42);x.lineWidth=f*.09;
+  for(let y=-Math.ceil(d/row)*row,i=0;y<=d;y+=row,i++)for(let q=-Math.ceil(d/step)*step-(i%2?step/2:0);q<=d+step;q+=step){x.strokeStyle='rgba(0,0,0,.05)';x.strokeText(text,q,y);x.fillStyle='rgba(255,255,255,.065)';x.fillText(text,q,y)}
+  x.setTransform(1,0,0,1,0,0);let n=m*.042;x.font=font(n);const long=x.measureText(text).width;if(long>w*.8){n*=w*.8/long;x.font=font(n)}
+  x.lineWidth=n*.16;x.strokeStyle='rgba(0,0,0,.22)';x.strokeText(text,w/2,h*.6);x.fillStyle='rgba(255,255,255,.62)';x.fillText(text,w/2,h*.6);
+  x.restore();
+}
+async function shrink(file,place){
   const src=URL.createObjectURL(file),i=new Image();
   try{
     i.src=src;await i.decode();
@@ -672,9 +684,9 @@ async function shrink(file){
     const k=Math.min(1,1280/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');
     c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));
     const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(i,0,0,c.width,c.height);
-    const print=look1(c),faces=await hideFaces(c);
+    const print=look1(c),faces=await hideFaces(c),bad=await rude(c);if(place)stamp(c,place);
     for(const q of[75,68,60]){blob=await toWebp(c,q);if(blob.size<=150000)break}
-    if(blob.size<1000000){blob.faces=faces;blob.print=print;return blob}
+    if(blob.size<1000000){blob.faces=faces;blob.print=print;blob.rude=bad;return blob}
     throw new Error('Photo is too big');
   }finally{URL.revokeObjectURL(src)}
 }
@@ -683,7 +695,7 @@ function photo(){
   return`<h2 class="t">${S.after?'Rating saved. Add a photo?':'Add a photo'}</h2><p>${S.after?'Photos help people know what to expect.':'Make sure this is the right CR:'}</p>
 <p class="card"><b>${esc(s.name)}</b><br>${esc(roomName(m))}</p>
 ${d>300?`<p><b>You seem to be ${far(d)}.</b> That’s fine if you took the photo earlier. Just check it’s this CR.</p>`:''}
-${p?`<div class="ph mine"><i class="blur" style="background-image:url(${p.url})"></i><img src="${p.url}" alt="Your photo"></div><fieldset><legend>Post as</legend>${postAs(p.anon)}</fieldset>`:'<p>One clean shot of the toilet and bidet together. Flushed, empty stall, <b>no people</b>. Any faces get blurred.</p>'}
+${p?`<div class="ph mine"><i class="blur" style="background-image:url(${p.url})"></i><img src="${p.url}" alt="Your photo"></div><fieldset><legend>Post as</legend>${postAs(p.anon)}</fieldset>`:'<p>One clean shot of the toilet and bidet together. Flushed, empty stall, <b>no people</b>. Any faces get blurred, and the place’s name goes on the photo so it can’t be reused somewhere else.</p>'}
 <div class="stack">${p?'<button class="go" data-act="post">Post photo</button>':''}<label class="btn${p?'':' go'}"><input type="file" id="file" accept="image/*">${p?'Choose a different photo':'Add a photo'}</label><button class="quiet" data-act="skip">${S.after?'Skip':'Cancel'}</button></div>`;
 }
 const postAs=on=>`<div class="seg two"><label><input type="radio" name="anon" id="anon-0" value="0"${on?'':' checked'}>${esc(user?.username)}</label><label><input type="radio" name="anon" id="anon-1" value="1"${on?' checked':''}>Anonymous</label></div>`;
@@ -727,12 +739,15 @@ async function takenAt(file){
   return null;
 }
 function choose(f){
+  const where1=spots.find(s=>s.id===rooms.find(m=>m.id===S.room)?.spot)?.name;
   const pic={url:URL.createObjectURL(f),anon:S.pic?.anon||false};
-  pic.ready=(async()=>{pic.gps=await takenAt(f);const blob=await shrink(f);blob.rude=await rude(blob);return blob})();
+  pic.ready=(async()=>{pic.gps=await takenAt(f);return shrink(f,where1)})();
   dropPic();S.pic=pic;say('');draw();
   pic.ready.then(b=>{
     if(S.pic!==pic)return;if(b.rude){dropPic();draw();return say(RUDE)}
-    if(b.faces){URL.revokeObjectURL(pic.url);pic.url=URL.createObjectURL(b);draw();say('We blurred a face in your photo, so nobody can be recognized.')}
+    // Show it the way it'll be posted.
+    const was=pic.url,box=document.querySelector('.ph.mine');pic.url=URL.createObjectURL(b);if(box){box.querySelector('img').src=pic.url;box.querySelector('.blur').style.backgroundImage=`url(${pic.url})`}URL.revokeObjectURL(was);
+    if(b.faces)say('We blurred a face in your photo, so nobody can be recognized.');
   },e=>{oops('photo',e);if(S.pic===pic){dropPic();draw();say('That photo couldn’t be read. Try a different one.')}});
 }
 /* moving up a rank */
