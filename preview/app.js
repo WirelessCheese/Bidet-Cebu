@@ -30,7 +30,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.16.1';
+const VERSION='0.16.2';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -103,8 +103,8 @@ function hoursLine(s){
   if(s.opens===undefined)return'';
   if(s.opens==null)return`<p class="hours"><button class="quiet" data-hours="${esc(s.id)}">Add opening hours</button></p>`;
   const o=openNow(s),all=s.opens===0&&s.closes===1440,fix=!ownHours(s)&&user&&beenBy(s)?` <button class="quiet" data-hours="${esc(s.id)}">Wrong? Fix it</button>`:'';
-  if(holiday(s))return`<p class="hours"><b class="isshut">Holiday hours may be different.</b> Usually ${all?'open 24 hours':hm(s.opens)+' to '+hm(s.closes)}${fix}</p>`;
-  return`<p class="hours">${all?'<b class="isopen">Open 24 hours</b>':o==null?`Open ${hm(s.opens)} to ${hm(s.closes)}`:o?`<b class="isopen">Open now</b> until ${hm(s.closes)}`:`<b class="isshut">Closed now</b>, opens ${hm(s.opens)}`}${fix}</p>`;
+  if(holiday(s)&&o!==false)return`<p class="hours"><b class="isshut">Holiday hours may be different.</b> Usually ${all?'open 24 hours':hm(s.opens)+' to '+hm(s.closes)}${fix}</p>`;
+  return`<p class="hours">${all?'<b class="isopen">Open 24 hours</b>':o==null?`Open ${hm(s.opens)} to ${hm(s.closes)}`:o?`<b class="isopen">Open now</b> until ${hm(s.closes)}`:`<b class="isshut">Closed now</b>, ${holiday(s)?'usually ':''}opens ${hm(s.opens)}${holiday(s)?'. Holiday hours may be different.':''}`}${fix}</p>`;
 }
 const newId=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 // Settings stay on this device.
@@ -1013,19 +1013,19 @@ function whyThis({s,d}){
   if(turn||openNow(s)===false)return'';
   const near=hurry.filter(x=>x.d<d&&openNow(x.s)===false).sort((a,b)=>a.d-b.d)[0],only=openNow(s)&&hurry.length>1&&hurry.every(x=>x.s===s||openNow(x.s)===false),out=[];
   if(only)out.push('<b>This is the only one on Libang that’s open right now.</b>');else if(near&&openNow(s))out.push('<b>This is the best one that’s open right now.</b>');else if(!near&&d>1500)out.push('That’s the closest one on Libang so far.');
-  if(near)out.push(`${esc(near.s.name)} is closer, but it’s ${holiday(near.s)?'usually ':''}closed${holiday(near.s)?' at this time':''}.`);
+  if(near)out.push(`${esc(near.s.name)} is closer, but it’s closed.`);
   if(d>1500)out.push('A gas station or fast food place may be nearer.');
   return out.length?`<p>${out.join(' ')}</p>`:'';
 }
 function nowPick(){
   const o=hurry[turn];
   if(!o)return nowShow(`${dancer()}<h2>Nothing here yet!</h2><p>Nobody has added a CR${who0()==='any'?'':' for your filter'} yet.</p><div class="stack">${elsewhere}</div>`);
-  const{s,m,t,d}=o,walk=Math.max(1,Math.round(d*1.3/80)),title=d<150?'You can make it!':d<800?'Speed walk. Go!':d<3000?'Hold it. Get a ride?':'Uh oh. Hold it!';
+  const{s,m,t,d}=o,walk=Math.max(1,Math.round(d*1.3/80)),shut=openNow(s)===false,title=shut?'This one’s closed':d<150?'You can make it!':d<800?'Speed walk. Go!':d<3000?'Hold it. Get a ride?':'Uh oh. Hold it!';
   nowShow(`${dancer()}<h2>${title}</h2>
-<div class="card near">${badge(t)}<div><b>${esc(s.name)}</b><small>${sign(m.type,16)}${esc(roomName(m))}</small><small>${esc([far(d).replace(' away',''),d<3000&&'about '+walk+' min walk',ACCESS[t.access],holiday(s)&&s.closes!==1440?'':openNow(s)&&'Open now'].filter(Boolean).join(' · '))}</small></div></div>
-${holiday(s)&&!(s.opens===0&&s.closes===1440)?'<p><b>It’s a holiday,</b> so it may be closed or have different hours.</p>':openNow(s)===false?`<p><b>It may be closed.</b> It usually opens at ${hm(s.opens)}.</p>`:''}
+<div class="card near">${badge(t)}<div><b>${esc(s.name)}</b><small>${sign(m.type,16)}${esc(roomName(m))}</small><small>${esc([far(d).replace(' away',''),d<3000&&'about '+walk+' min walk',ACCESS[t.access],shut?'Closed now':holiday(s)&&s.closes!==1440?'':openNow(s)&&'Open now'].filter(Boolean).join(' · '))}</small></div></div>
+${shut?`<p>It ${holiday(s)?'usually ':''}opens at ${hm(s.opens)}${holiday(s)?', but holiday hours may be different':''}.</p>`:holiday(s)&&s.opens!=null&&!(s.opens===0&&s.closes===1440)?'<p><b>It’s a holiday,</b> so it may close early.</p>':''}
 ${whyThis(o)}
-<div class="stack"><a class="btn go" href="${G_MAPS}dir/?api=1&destination=${+s.lat},${+s.lng}${d<1500?'&travelmode=walking':''}" target="_blank" rel="noopener" data-went="${esc(s.id)}">Take me there!</a>${d>1500?elsewhere:''}${hurry.length>1?`<button data-act="nownext">${turn+1<hurry.length?'Show another one':'Back to the first one'}</button>`:''}<button class="quiet" data-nowopen="${esc(s.id)}">See details</button></div>`);
+<div class="stack"><a class="btn${shut?'':' go'}" href="${G_MAPS}dir/?api=1&destination=${+s.lat},${+s.lng}${d<1500?'&travelmode=walking':''}" target="_blank" rel="noopener" data-went="${esc(s.id)}">${shut?'Go there anyway':'Take me there!'}</a>${d>1500?elsewhere:''}${hurry.length>1?`<button data-act="nownext">${turn+1<hurry.length?'Show another one':'Back to the first one'}</button>`:''}<button class="quiet" data-nowopen="${esc(s.id)}">See details</button></div>`);
 }
 $('ranks').addEventListener('close',()=>track());
 $('ranks').addEventListener('click',e=>{if(e.target===$('ranks'))$('ranks').close()});
@@ -1334,9 +1334,12 @@ document.addEventListener('change',async e=>{
   const f=e.target.id==='file'&&e.target.files[0];if(f)choose(f);
 });
 const fresh=()=>{if(['list','detail','room'].includes(S.view)){const y=$('panel').scrollTop;draw();$('panel').scrollTop=y}};
-async function refresh(){
+// One at a time, so an older, slower one can't finish last and put old data back.
+let inLine=Promise.resolve();
+const refresh=()=>inLine=inLine.then(refresh1,refresh1);
+async function refresh1(){
   try{
-    const d=await store.load(user);
+    const d=await store.load(user).catch(async e=>{if(!ready)throw e;await new Promise(r=>setTimeout(r,900));return store.load(user)});
     if(d)({spots,rooms,reviews:revs,photos:pics,reports:reps}=d);
     const old=d?.offline;const first=!ready;ready=true;if(d)fresh();if(first&&S.view==='list')enter();if(old)say('You seem to be offline. Showing what was saved on this device.');
   }catch(e){oops('load',e);ready=true;fresh();say('Saved CRs couldn’t be loaded. Check your internet and reload.')}
