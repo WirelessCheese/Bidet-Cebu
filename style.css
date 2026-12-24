@@ -295,3 +295,4 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 .times{display:grid;grid-template-columns:1fr 1fr;gap:12px}.times[hidden]{display:none}.times input{width:100%;min-width:0}
 .still{margin:12px 0;padding:12px 16px;border-radius:20px;background:var(--fill)}.still>b,.still>small{display:block}.still div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.still span{font-weight:700;margin-right:auto}.still button{min-height:44px;padding:6px 16px;background:var(--bg)}.still [aria-pressed=true]{background:var(--main);color:var(--on)}
 input[type=time]{-webkit-appearance:none;appearance:none;display:block;text-align:left}
+.unsure{text-align:center;margin:16px 0 6px}.unsure a{color:var(--main);font-weight:700}.hours .quiet{font-size:15px;text-decoration:underline}

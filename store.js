@@ -69,7 +69,7 @@ const store = (() => {
     report: (kind, target, why) => call('report', { kind, target, why }),
     keepReported: target => call('keep_reported', { target }),
     checkRoom: (target, good) => call('check_room', { target, is_good: good }),
-    setHours: (target, opens, closes) => call('set_hours', { target, new_opens: opens, new_closes: closes }),
+    setHours: (target, opens, closes, near) => call('set_hours', { target, new_opens: opens, new_closes: closes, is_near: !!near }),
     markNear: room => call('mark_near', { target_room: room }),
     showRank: choice => call('show_rank', { choice }),
     merge: (kind, source, target) => call(kind === 'spot' ? 'merge_spots' : 'merge_rooms', { source, target }),

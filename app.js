@@ -30,7 +30,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.15.3';
+const VERSION='0.16.0';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -91,12 +91,20 @@ function openNow(s,at=new Date()){
   const n=inPH(s)?(at.getUTCHours()*60+at.getUTCMinutes()+480)%1440:at.getHours()*60+at.getMinutes();
   return s.opens<s.closes?n>=s.opens&&n<s.closes:n>=s.opens||n<s.closes;
 }
-const setsHours=s=>s.mine||user?.admin||revs.some(r=>r.mine&&r.badge==='trusted');
+// Days when malls here open late, close early or don't open at all.
+function holiday(s,at=new Date()){
+  if(!inPH(s))return false;const d=new Date(+at+288e5),y=d.getUTCFullYear(),k=(d.getUTCMonth()+1)*100+d.getUTCDate();if([1224,1225,1231,101].includes(k))return true;
+  // Easter Sunday, to find Maundy Thursday to Black Saturday.
+  const g=y%19,c=y/100|0,h=(c-(c>>2)-((8*c+13)/25|0)+19*g+15)%30,i=h-(h/28|0)*(1-(29/(h+1)|0)*((21-g)/11|0)),j=(y+(y>>2)+i+2-c+(c>>2))%7,l=i-j,m=3+((l+40)/44|0),e=Date.UTC(y,m-1,l+28-31*(m>>2)),n=(e-Date.UTC(y,d.getUTCMonth(),d.getUTCDate()))/864e5;
+  return n>=1&&n<=3;
+}
+const beenBy=s=>closeTo(s)||wasAt(s.id),ownHours=s=>s.mine||user?.admin||revs.some(r=>r.mine&&r.badge==='trusted'),setsHours=ownHours;
 function hoursLine(s){
   if(s.opens===undefined)return'';
   if(s.opens==null)return`<p class="hours"><button class="quiet" data-hours="${esc(s.id)}">Add opening hours</button></p>`;
-  const o=openNow(s),all=s.opens===0&&s.closes===1440;
-  return`<p class="hours">${all?'<b class="isopen">Open 24 hours</b>':o==null?`Open ${hm(s.opens)} to ${hm(s.closes)}`:o?`<b class="isopen">Open now</b> until ${hm(s.closes)}`:`<b class="isshut">Closed now</b>, opens ${hm(s.opens)}`}</p>`;
+  const o=openNow(s),all=s.opens===0&&s.closes===1440,fix=!ownHours(s)&&user&&beenBy(s)?` <button class="quiet" data-hours="${esc(s.id)}">Wrong? Fix it</button>`:'';
+  if(holiday(s))return`<p class="hours"><b class="isshut">Holiday hours may be different.</b> Usually ${all?'open 24 hours':hm(s.opens)+' to '+hm(s.closes)}${fix}</p>`;
+  return`<p class="hours">${all?'<b class="isopen">Open 24 hours</b>':o==null?`Open ${hm(s.opens)} to ${hm(s.closes)}`:o?`<b class="isopen">Open now</b> until ${hm(s.closes)}`:`<b class="isshut">Closed now</b>, opens ${hm(s.opens)}`}${fix}</p>`;
 }
 const newId=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 // Settings stay on this device.
@@ -382,7 +390,7 @@ const hereBtn=s=>ratedAt(s.id)?'':kept1(s.id)?'<span class="ishere">✓ Saved</s
 const allowed=async()=>!!me||watch!=null||(await navigator.permissions?.query({name:'geolocation'}).catch(()=>null))?.state==='granted';
 // "Rate later" only shows while you're at the place, so look when one is opened.
 async function lookNear(){
-  const id=S.id,s=spots.find(x=>x.id===id);if(!s||closeTo(s)||kept1(id)||ratedAt(id))return;
+  const id=S.id,s=spots.find(x=>x.id===id);if(!s||closeTo(s))return;
   try{if(await allowed()){await askWhere();if(S.id===id&&closeTo(s)&&['detail','room'].includes(S.view))fresh()}}catch{}
 }
 const askWhere=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const at={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(!me||at.acc<=me.acc||at.t-(me.t||0)>120000)me=at;ok(at)},no,{enableHighAccuracy:true,timeout:15000,maximumAge:0}):no(new Error('no location')));
@@ -498,19 +506,35 @@ function foldTools(){
 // Everything for fixing or removing things sits behind one button.
 const manage=(tools,first='')=>!tools&&!first?'':`<div class="acts">${first}${tools?`<button data-act="tools" aria-expanded="${!!S.tools}">${S.tools?'Close editing':'Edit'}</button>`:''}</div>${tools&&S.tools?`<div class="manage">${tools}</div>`:''}`;
 const roomTools=m=>`${m.mine||user?.admin?`<button data-edit="room" data-id="${esc(m.id)}">Edit CR details</button>`:''}${user?.admin&&inSpot(m.spot).length>1?`<button data-merge="room" data-id="${esc(m.id)}">Merge with another CR</button>`:''}`;
+const hoursOf=(s,after)=>({id:s.id,after,mode:s.opens===0&&s.closes===1440?'all':'set',open:clock(s.opens??600),close:clock(s.closes===1440&&s.opens?0:s.closes===1440||s.closes==null?1260:s.closes)});
 const clock=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+// A guess from the name. It only decides which button comes first, and a person still has to tap it.
+const allDay=n=>/\b(7-?\s?eleven|7-?11|shell|petron|caltex|phoenix|seaoil|gas(oline)? station|uncle john|ministop|hospital|24\s?\/\s?7|24 hours)\b/i.test(n);
 function hours(){
   const s=spots.find(x=>x.id===S.hr.id),h=S.hr;if(!s)return room();
+  if(s.opens==null&&!h.other){
+    const two=[['600-1260','10 AM to 9 PM'],['0-1440','Open 24 hours']];if(allDay(s.name))two.reverse();
+    return`<h2 class="t">${h.after?'Rating saved. When':'When'} is ${esc(s.name)} open?</h2><p>This helps people find a CR that’s open right now.</p>
+<div class="stack">${two.map(([v,n],i)=>`<button${i?'':' class="go"'} data-set="${v}">${n}</button>`).join('')}<button data-act="otherhours">Other times</button></div>
+<p class="unsure">Not sure? <a href="https://www.google.com/search?q=${encodeURIComponent([s.name,areaOf(s),'opening hours'].filter(Boolean).join(' '))}" target="_blank" rel="noopener">Check on Google</a></p>
+<div class="stack"><button class="quiet" data-act="hourskip">${h.after?'Skip':'Cancel'}</button></div>`;
+  }
   return`<form id="hform"><h2 class="t">Opening hours</h2><p class="card"><b>${esc(s.name)}</b></p>
 <fieldset><legend>When can people use the CR?</legend><div class="seg two">${[['set','Set times'],['all','Open 24 hours']].map(([v,n])=>`<label><input type="radio" name="hmode" id="hmode-${v}" value="${v}"${h.mode===v?' checked':''}>${n}</label>`).join('')}</div></fieldset>
 <div class="times" id="times"${h.mode==='all'?' hidden':''}><label class="f">Opens<input type="time" id="hopen" value="${h.open}"></label><label class="f">Closes<input type="time" id="hclose" value="${h.close}"></label></div>
 <small>Use the usual hours. For a mall, that’s when the mall is open.</small>
-<div class="acts"><button class="go">Save hours</button><button type="button" data-act="undo">Cancel</button>${s.opens==null?'':'<button type="button" class="quiet" data-act="nohours">Remove hours</button>'}</div></form>`;
+<div class="acts"><button class="go">Save hours</button><button type="button" data-act="hourskip">${h.after?'Skip':'Cancel'}</button>${s.opens==null||!ownHours(s)?'':'<button type="button" class="quiet" data-act="nohours">Remove hours</button>'}</div></form>`;
 }
 function saveHours(none){
   const h=S.hr,min=t=>{const m=/^(\d\d):(\d\d)/.exec(t);return m?+m[1]*60+ +m[2]:null};let o=null,c=null;
   if(none!==true){if(h.mode==='all'){o=0;c=1440}else{o=min(h.open);c=min(h.close);if(o==null||c==null)return say('Fill in both times.');if(o===c)return say('The opening and closing times are the same. If it never closes, choose Open 24 hours.');if(c===0)c=1440;if(o===0&&c===1440)c=1439}}
-  act(()=>store.setHours(h.id,o,c),()=>{undo();note('Hours saved. Thanks!')},'hours');
+  putHours(o,c);
+}
+const putHours=(o,c)=>{const s=spots.find(x=>x.id===S.hr.id);act(()=>store.setHours(s.id,o,c,beenBy(s)),()=>{afterHours();note(o==null?'Hours removed.':'Hours saved. Thanks!')},'hours')};
+// After adding a new place, the photo step comes next.
+function afterHours(){
+  const h=S.hr,room=S.room;if(h.after&&!pics.some(p=>p.room===room&&p.mine))return go('photo',{room,after:true});
+  room?openRoom(room):undo();
 }
 function detail(){
   const s=spots.find(x=>x.id===S.id);if(!s)return'<p>This place was removed.</p><button data-act="back">Back to the list</button>';
@@ -990,7 +1014,7 @@ function nowPick(){
   const{s,m,t,d}=o,walk=Math.max(1,Math.round(d*1.3/80)),title=d<150?'You can make it!':d<800?'Speed walk. Go!':d<3000?'Hold it. Get a ride?':'Uh oh. Hold it!';
   nowShow(`${dancer()}<h2>${title}</h2>
 <div class="card near">${badge(t)}<div><b>${esc(s.name)}</b><small>${sign(m.type,16)}${esc(roomName(m))}</small><small>${esc([far(d).replace(' away',''),d<3000&&'about '+walk+' min walk',ACCESS[t.access]].filter(Boolean).join(' · '))}</small></div></div>
-${openNow(s)===false?`<p><b>It may be closed.</b> It usually opens at ${hm(s.opens)}.</p>`:''}
+${holiday(s)&&!(s.opens===0&&s.closes===1440)?'<p><b>It’s a holiday,</b> so it may be closed or have different hours.</p>':openNow(s)===false?`<p><b>It may be closed.</b> It usually opens at ${hm(s.opens)}.</p>`:''}
 ${d>1500?'<p>That’s the closest one on Libang so far. A mall, gas station or fast food place may be nearer.</p>':''}
 <div class="stack"><a class="btn go" href="${G_MAPS}dir/?api=1&destination=${+s.lat},${+s.lng}${d<1500?'&travelmode=walking':''}" target="_blank" rel="noopener" data-went="${esc(s.id)}">Take me there!</a>${d>1500?elsewhere:''}${hurry.length>1?`<button data-act="nownext">${turn+1<hurry.length?'Show another one':'Back to the first one'}</button>`:''}<button class="quiet" data-nowopen="${esc(s.id)}">See details</button></div>`);
 }
@@ -1085,7 +1109,9 @@ async function save(){
     await refresh();
     S.draft=null;S.q='';$('q').value='';S.fil=[];busy=false;openRoom(id);splash();
     map.invalidateSize();const s=spots.find(x=>x.id===S.id);if(s)glide([s.lat,s.lng],14);
-    if(!pics.some(p=>p.room===id&&p.mine)){const back=S.id;go('photo',{id:back,room:id,after:true})}
+    const askHours=d.isNew&&s&&s.opens===null;
+    if(askHours)go('hours',{id:s.id,room:id,hr:hoursOf(s,true)});
+    else if(!pics.some(p=>p.room===id&&p.mine)){const back=S.id;go('photo',{id:back,room:id,after:true})}
     await rankUp(true);if(!r.anon&&!r.near&&had!=null&&user?.points===had&&!revs.some(x=>x.mine&&x.room===id&&+x.vouches))note('Saved. It counts for your rank once someone vouches for it.');
   }catch(e){oops('save',e);busy=false;if(S.view!=='form')go('form');b=$('save');b.disabled=false;b.classList.remove('wait');b.textContent='Save rating';say(why(e)+' Your answers are still here.')}
 }
@@ -1212,8 +1238,9 @@ document.addEventListener('click',e=>{
   if(D.room)return openRoom(D.room);
   if(D.rate)return rate(D.rate);
   if(D.photo)return addPhoto(D.photo);
+  if(D.set){const[o,c]=D.set.split('-').map(Number);return putHours(o,c)}
   if(D.chk)return checkRoom(D.id,D.chk==='1');
-  if(D.hours){const s=spots.find(x=>x.id===D.hours);if(s&&gate({act:'open',id:s.id}))go('hours',{hr:{id:s.id,mode:s.opens===0&&s.closes===1440?'all':'set',open:clock(s.opens??600),close:clock(s.closes===1440&&s.opens?0:s.closes===1440||s.closes==null?1260:s.closes)}});return}
+  if(D.hours){const s=spots.find(x=>x.id===D.hours);if(s&&gate({act:'open',id:s.id}))go('hours',{hr:hoursOf(s)});return}
   if(D.here){last=b;return imHere(D.here)}
   if(D.todo)return toRate(D.todo);
   if(D.finish)return finish(D.finish);
@@ -1245,7 +1272,7 @@ document.addEventListener('click',e=>{
   if(D.name)return pickName(+D.name);
   if(D.go){const m=MARKS[D.go];return glide([m[1],m[2]],16)}
   if(b.id==='find')return locate();
-  ({add,newroom,post,undo,backup,later:()=>{setPref('later',Date.now()+864e5);draw()},skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),differs:()=>{S.draft.differs=true;save()},public:()=>{S.draft.public=true;save()},nohours:()=>saveHours(true),
+  ({add,newroom,post,undo,backup,later:()=>{setPref('later',Date.now()+864e5);draw()},skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),differs:()=>{S.draft.differs=true;save()},public:()=>{S.draft.public=true;save()},nohours:()=>saveHours(true),hourskip:()=>afterHours(),otherhours:()=>{S.hr.other=true;draw()},
     bans:()=>openBans(),installhelp:()=>go('install',{os:null}),install:async()=>{const o=offer;offer=null;await o?.prompt();draw()},
     copylink:async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);note('Link copied. Paste it in '+(isIOS?'Safari.':'Chrome.'))}catch{say(u)}},domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
     signout:async()=>{await store.signOut();user=null;await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
