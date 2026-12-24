@@ -1,4 +1,4 @@
--- Bidet Cebu 0.6: CRs inside places, photos, reports, editing and merging.
+-- Libang 0.6: CRs inside places, photos, reports, editing and merging.
 -- Run once in Supabase > SQL Editor, after 0.5. Existing places and ratings are kept.
 begin;
 

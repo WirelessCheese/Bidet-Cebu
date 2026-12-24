@@ -1,4 +1,4 @@
--- Bidet Cebu 0.5: accounts, usernames, anonymous ratings and admin.
+-- Libang 0.5: accounts, usernames, anonymous ratings and admin.
 -- Paste all of this into Supabase > SQL Editor and press Run, once. Your pins are kept.
 begin;
 

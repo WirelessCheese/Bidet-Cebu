@@ -6,11 +6,11 @@ A computer is easier than a phone for this. Menu names on these sites may shift 
 ## Part 1: put the site online (GitHub Pages)
 
 1. Make a free account at https://github.com and sign in.
-2. Press **+ > New repository**. Name it `bidet-cebu`, choose **Public**, then **Create repository**.
+2. Press **+ > New repository**. Name it `libang`, choose **Public**, then **Create repository**.
 3. On the new page, choose **uploading an existing file**.
 4. Unzip the download, open the folder, and drag in all the files inside it (the files, not the folder). Press **Commit changes**.
 5. Go to **Settings > Pages**. Under "Deploy from a branch", pick **main** and **/ (root)**, then **Save**.
-6. Wait a minute or two and refresh. The address looks like `https://YOURNAME.github.io/bidet-cebu/`.
+6. Wait a minute or two and refresh. The address looks like `https://YOURNAME.github.io/libang/`.
 7. Open it on your phone, tap **Find me** and allow location.
 
 The list stays empty until part 2 is done.

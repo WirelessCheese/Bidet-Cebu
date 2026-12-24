@@ -1,4 +1,4 @@
--- Bidet Cebu database. Paste all of this into Supabase > SQL Editor and press Run, once.
+-- Libang database. Paste all of this into Supabase > SQL Editor and press Run, once.
 
 create table public.spots (
   id uuid primary key default gen_random_uuid(),
