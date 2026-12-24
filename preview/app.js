@@ -26,7 +26,7 @@ const REASON={photo:{nude:'Nudity or sexual',gore:'Blood or gore',person:'Shows 
   review:{words:'Flagged by the word filter',spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.13.1';
+const VERSION='0.13.2';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 

@@ -26,7 +26,7 @@ const REASON={photo:{nude:'Nudity or sexual',gore:'Blood or gore',person:'Shows 
   review:{words:'Flagged by the word filter',spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.11.3';
+const VERSION='0.13.2';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -407,7 +407,7 @@ function detail(){
   const t=sum(s),rs=inSpot(s.id).sort((a,b)=>(stat(b).score??-1)-(stat(a).score??-1)),posts=[...rs,...rs.flatMap(m=>[...revs,...pics].filter(p=>p.room===m.id))];
   return`<button data-act="back">Back to the list</button>
 <div class="head">${badge(t)}<div><h2>${esc(s.name)}</h2><small>${esc([areaOf(s),far(meters(s.lat,s.lng))].filter(Boolean).join(' · '))}</small></div></div>
-<div class="acts"><a href="https://www.google.com/maps/dir/?api=1&destination=${+s.lat},${+s.lng}" target="_blank" rel="noopener">Directions</a></div>
+<div class="acts"><a href="https://www.google.com/maps/dir/?api=1&destination=${+s.lat},${+s.lng}" target="_blank" rel="noopener">Directions</a><button data-act="share">${G.share} Share</button></div>
 ${rs.length===1?roomBody(rs[0]):rs.length?`<h3>${rs.length} CRs here</h3>${rs.map(m=>roomRow(m,'data-room')).join('')}`:'<p>No CRs listed here yet.</p>'}
 ${manage((rs.length===1?roomTools(rs[0]):'')+(s.mine||user?.admin?`<button data-edit="spot" data-id="${esc(s.id)}">Edit name</button><button data-move="${esc(s.id)}">Move pin</button>`:'')+(user?.admin&&spots.length>1?'<button data-merge="spot">Merge with another place</button>':'')+(canDrop(s,posts)?ask('spot',s.id,'Delete this place','Yes, delete it with everything in it'):''),'<button data-act="newroom">Add another CR here</button>')}
 ${s.mine||user?.admin?'':`<p class="wrong"><button class="flag" data-rep="spot" data-id="${esc(s.id)}">${flag}Report this place</button></p>`}`;
@@ -415,7 +415,7 @@ ${s.mine||user?.admin?'':`<p class="wrong"><button class="flag" data-rep="spot" 
 function room(){
   const m=rooms.find(x=>x.id===S.room),s=m&&spots.find(x=>x.id===m.spot);
   if(!s)return'<p>This CR was removed.</p><button data-act="back">Back to the list</button>';
-  return`<button data-open="${esc(s.id)}">Back to ${esc(s.name)}</button><div class="head">${badge(stat(m))}<div><h2>${sign(m.type,26)}${esc(roomName(m))}</h2><small>${esc(s.name)}</small></div></div>${roomBody(m,true)}`;
+  return`<button data-open="${esc(s.id)}">Back to ${esc(s.name)}</button><div class="head">${badge(stat(m))}<div><h2>${sign(m.type,26)}${esc(roomName(m))}</h2><small>${esc(s.name)}</small></div></div><div class="acts"><button data-act="share">${G.share} Share this CR</button></div>${roomBody(m,true)}`;
 }
 const vouchBtn=r=>r.mine?(r.vouches?`<small class="vn">${r.vouches} ${r.vouches==1?'person vouches':'people vouch'} for this</small>`:''):`<button class="vouch" data-vouch="${esc(r.id)}" aria-pressed="${!!r.vouched}">${r.vouched?'Vouched':'Vouch'}${r.vouches?' · '+r.vouches:''}</button>`;
 async function vouch(id){
@@ -601,12 +601,14 @@ function merge(){
   if(to)return`<h2 class="t">Merge these?</h2><p>Everything in <b>${esc(isSpot?me0.name:roomName(me0))}</b> moves into <b>${esc(to[1])}</b>, then <b>${esc(isSpot?me0.name:roomName(me0))}</b> is removed. This can’t be undone.</p><p>If someone rated both, their newer rating is kept.</p><div class="acts"><button class="go" data-act="domerge">Merge them</button><button data-act="undo">Cancel</button></div>`;
   return`<h2 class="t">Merge into which ${isSpot?'place':'CR'}?</h2><p>Pick the one to keep.</p>${opts.map(([x,,d])=>isSpot?spotRow(x,'data-to',d).replace('from your pin','away'):roomRow(x,'data-to')).join('')}<div class="acts"><button data-act="undo">Cancel</button></div>`;
 }
+const MAIL='libang.app@gmail.com';
 function settings(){
   const seg=(k,o,d)=>`<div class="seg">${Object.entries(o).map(([v,n])=>`<label><input type="radio" name="set-${k}" id="set-${k}-${v}" value="${v}"${pref(k,d)===v?' checked':''}>${n}</label>`).join('')}</div>`;
   return`<button data-act="back">Back to the list</button><h2 class="t" style="margin-top:12px">Settings</h2><form>
 <fieldset><legend>Look</legend>${seg('theme',{auto:'Auto',light:'Light',dark:'Dark'},'auto')}<div class="ends"><span>Auto follows your device.</span></div></fieldset>
 <fieldset><legend>Toilet photos</legend>${seg('photos',{ask:'Ask first',always:'Always show',never:'Never show'},'ask')}</fieldset></form>
-<p><small>These are saved on this device only.</small></p>${asApp()?'':'<h3>Use it like an app</h3><button data-act="installhelp">Put Libang on your home screen</button>'}`;
+<p><small>These are saved on this device only.</small></p>${asApp()?'':'<h3>Use it like an app</h3><button data-act="installhelp">Put Libang on your home screen</button>'}
+<h3>Something wrong, or an idea?</h3><p>Tell us what happened. A screenshot helps a lot.</p><div class="acts"><a href="mailto:${MAIL}?subject=${encodeURIComponent('Libang feedback')}&body=${encodeURIComponent('\n\n\n(So we can find the problem: Libang '+VERSION+', '+navigator.userAgent+')')}">Send feedback</a></div><p><small>No email app here? Write to ${MAIL}.</small></p>`;
 }
 /* putting Libang on the home screen */
 const UA=navigator.userAgent,isIOS=/iPhone|iPad|iPod/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
@@ -696,7 +698,7 @@ function tooSoon(then){
 }
 function draw(){
   const v=S.view;document.body.dataset.view=v;document.body.classList.toggle('placing',v==='place');document.body.classList.toggle('rating',!['list','detail','room','place'].includes(v));
-  $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;meButton();$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';
+  $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;meButton();$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';$('sos').hidden=v!=='list'||!spots.length;$('sosman').innerHTML=sign(who0()==='any'?'Men':who0(),24);
   chips();$('body').innerHTML=(v==='list'?nag():'')+{list,detail,room,place,pick,same,form,person,photo,report,reports,bans,edit,merge,settings,install,signin,account}[v]()+(v==='list'?`<div class="foot"><small id="ver">Version ${VERSION}</small><button data-act="settings">Settings</button>${asApp()?'':'<button data-act="installhelp">Get the app</button>'}${user?.admin?'<button data-act="debug">Copy debug info</button>':''}<a href="privacy.html">Privacy</a></div>`:'');drawPins();
   // The way back sits beside the handle, outside the part that scrolls.
   const old=$('body').firstElementChild,up=$('up'),has=old?.matches('button')&&/^Back/.test(old.textContent);
@@ -704,7 +706,83 @@ function draw(){
   up.hidden=!has;if(has){Object.assign(up.dataset,old.dataset);up.setAttribute('aria-label',old.textContent);old.remove()}
   document.querySelectorAll('[data-load]').forEach(x=>eye.observe(x));spotName();
 }
-const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,tools:false,...o,view:v};say('');draw();$('panel').scrollTop=0;enter()};
+const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,tools:false,...o,view:v};if(o?.draft)started=JSON.stringify(o.draft);say('');draw();$('panel').scrollTop=0;enter();track()};
+/* The phone's own Back button. The browser keeps one step for each level: list, place, CR, and anything opened on top. */
+let base={v:'list'},deep=history.state?.d||0,moving1=false,queued=false,started='',warned=0;
+const levels=()=>{const a=[{v:'list'}];if(base.v!=='list')a.push({v:'detail',id:base.id});if(base.v==='room')a.push({v:'room',id:base.id,room:base.room});if(!['list','detail','room'].includes(S.view))a.push({v:'other'});else if($('now').open)a.push({v:'other'});return a};
+const linkTo=x=>location.pathname+location.search+(x?.v==='detail'?'#place='+x.id:x?.v==='room'?'#cr='+x.room:'');
+function track(){
+  if(['list','detail','room'].includes(S.view))base={v:S.view,id:S.id,room:S.room};
+  // Several screens can change in one go, so only write down where it ends up.
+  if(!queued){queued=true;setTimeout(()=>{queued=false;record()})}
+}
+function record(){
+  if(!ready||moving1)return;const a=levels(),top=a.length-1,url=i=>linkTo(a[i].v==='other'?a[i-1]:a[i]);
+  if(top<deep){moving1=true;return history.go(top-deep)}
+  history.replaceState({...a[Math.min(deep,top)],d:deep},'',url(deep));
+  while(deep<top){deep++;history.pushState({...a[deep],d:deep},'',url(deep))}
+}
+const unsaved=()=>['form','same'].includes(S.view)&&S.draft&&JSON.stringify(S.draft)!==started;
+addEventListener('popstate',e=>{
+  if(!e.state&&followLink())return;
+  deep=e.state?.d||0;if(moving1){moving1=false;return record()}
+  if($('big').open){$('big').close();return record()}
+  if($('now').open)return $('now').close();
+  if(busy)return record();
+  if(unsaved()&&Date.now()-warned>8000){warned=Date.now();say('Your rating isn’t saved yet. Go back again to leave without saving.');return record()}
+  warned=0;const x=e.state||{};
+  if(x.v==='room'&&rooms.some(m=>m.id===x.room))openRoom(x.room);else if(x.v==='detail'&&spots.some(s=>s.id===x.id))open(x.id);else go('list',{id:null,room:null,draft:null});
+});
+// Opens a shared link like #place=… and leaves the list underneath it.
+function followLink(){
+  const m=location.hash.match(/^#(place|cr)=([0-9a-f-]{36})$/i);if(!m)return false;
+  if(!history.state?.d){deep=0;history.replaceState({v:'list',d:0},'',location.pathname+location.search)}
+  const id=m[2].toLowerCase(),there=m[1]==='cr'?rooms.some(x=>x.id===id):spots.some(x=>x.id===id);
+  if(there)m[1]==='cr'?openRoom(id):open(id);else if(spots.length){go('list',{id:null,room:null});say('That place isn’t on Libang anymore.')}
+  return true;
+}
+/* the emergency button */
+let hurry=[],turn=0,ask1=0;
+const G_MAPS='https://www.google.com/maps/';
+// One CR per place, nearest first. Ones you may not get into, or that people rate badly, count as farther away.
+function options(at){
+  return spots.map(s=>{
+    const d=L.latLng(at).distanceTo([s.lat,s.lng]),fit=inSpot(s.id).filter(m=>suits(m.type)).map(m=>{const t=stat(m);return{s,m,t,d,cost:(d+150)*(t.access==='customer'?1.5:t.access==='paid'?1.2:1)*(t.score!=null&&t.score<2.5?2.5:1)}});
+    return fit.sort((a,b)=>a.cost-b.cost||(b.t.score??0)-(a.t.score??0))[0];
+  }).filter(Boolean).sort((a,b)=>a.cost-b.cost);
+}
+const dancer=()=>`<div class="dancer">${sign(who0()==='Women'?'Women':who0()==='All-gender'?'All-gender':'Men',120)}<i></i><i></i><i></i></div>`;
+function nowShow(html,busy){const d=$('now');$('nowbody').innerHTML=html;d.classList.toggle('busy',!!busy);if(!d.open){d.showModal();track()}}
+const elsewhere=`<a class="btn" href="${G_MAPS}search/?api=1&query=${encodeURIComponent('public restroom')}" target="_blank" rel="noopener">Search Google Maps</a>`;
+function emergency(){
+  navigator.vibrate?.(60);turn=0;const id=++ask1;
+  if(me&&Date.now()-(me.t||0)<120000)return found1(me);
+  nowShow(`${dancer()}<h2>Hold it…</h2><p>Finding the closest CR.</p>`,true);
+  if(!navigator.geolocation)return lost1();
+  // A quick, rough position is enough to pick the nearest one.
+  navigator.geolocation.getCurrentPosition(p=>{
+    const at={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(!me||at.acc<=me.acc||at.t-(me.t||0)>120000)me=at;
+    if(id===ask1&&$('now').open)found1(at);
+  },e=>{oops('emergency',e);if(id===ask1&&$('now').open)lost1(e.code===1)},{enableHighAccuracy:false,timeout:12000,maximumAge:120000});
+}
+function lost1(blocked){nowShow(`${dancer()}<h2>We can’t find you!</h2><p>${blocked?'Location is blocked for Libang. Allow it in your browser’s settings, then try again.':'Your phone didn’t share your location in time.'}</p><div class="stack"><button class="go" data-act="emergency">Try again</button>${elsewhere}</div>`)}
+function found1(at){hurry=options(at);nowPick()}
+function nowPick(){
+  const o=hurry[turn];
+  if(!o)return nowShow(`${dancer()}<h2>Nothing here yet!</h2><p>Nobody has added a CR${who0()==='any'?'':' for your filter'} yet.</p><div class="stack">${elsewhere}</div>`);
+  const{s,m,t,d}=o,walk=Math.max(1,Math.round(d*1.3/80)),title=d<150?'You can make it!':d<800?'Speed walk. Go!':d<3000?'Hold it. Get a ride?':'Uh oh. Hold it!';
+  nowShow(`${dancer()}<h2>${title}</h2>
+<div class="card near">${badge(t)}<div><b>${esc(s.name)}</b><small>${sign(m.type,16)}${esc(roomName(m))}</small><small>${esc([far(d).replace(' away',''),d<3000&&'about '+walk+' min walk',ACCESS[t.access]].filter(Boolean).join(' · '))}</small></div></div>
+${d>1500?'<p>That’s the closest one on Libang so far. A mall, gas station or fast food place may be nearer.</p>':''}
+<div class="stack"><a class="btn go" href="${G_MAPS}dir/?api=1&destination=${+s.lat},${+s.lng}${d<1500?'&travelmode=walking':''}" target="_blank" rel="noopener">Take me there!</a>${d>1500?elsewhere:''}${hurry.length>1?`<button data-act="nownext">${turn+1<hurry.length?'Show another one':'Back to the first one'}</button>`:''}<button class="quiet" data-nowopen="${esc(s.id)}">See details</button></div>`);
+}
+$('now').addEventListener('close',()=>{ask1++;track()});
+async function share(){
+  const room=S.view==='room'&&rooms.find(m=>m.id===S.room),s=spots.find(x=>x.id===S.id);if(!s)return;
+  const t=room?stat(room):sum(s),url=location.origin+location.pathname+(room?'#cr='+room.id:'#place='+s.id),text=(room?roomName(room)+' at ':'')+s.name+(t.score==null?'':', '+num(t.score)+' out of 5')+' on Libang';
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:s.name,text,url})}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);note('Link copied. Paste it anywhere to share this '+(room?'CR.':'place.'))}catch{say(url)}
+}
 function open(id){if(sheet==='peek')setSheet('half');const s=spots.find(x=>x.id===id);go('detail',{id,room:null});if(s)glide([s.lat,s.lng],Math.max(gliding?gliding[1]:map.getZoom(),14))}
 // A place with a single CR shows it on the place's own page.
 function openRoom(id){const m=rooms.find(x=>x.id===id);if(!m)return go('list',{id:null});open(m.spot);if(inSpot(m.spot).length>1)go('room',{room:id})}
@@ -923,6 +1001,7 @@ document.addEventListener('click',e=>{
   if(D.del)return del(D.del,D.id);
   if(D.sure){const y=$('panel').scrollTop;S.sure=D.sure;draw();$('panel').scrollTop=y;return}
   if(b.id==='msgx')return hush();
+  if(D.nowopen){$('now').close();return open(D.nowopen)}
   if(b.id==='me')return tooSoon(()=>user?setup():go('signin',{id:null}))?undefined:user?setup():go('signin',{id:null});
   if(D.name)return pickName(+D.name);
   if(D.go){const m=MARKS[D.go];return glide([m[1],m[2]],16)}
@@ -932,7 +1011,7 @@ document.addEventListener('click',e=>{
     copylink:async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);note('Link copied. Paste it in '+(isIOS?'Safari.':'Chrome.'))}catch{say(u)}},domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
     signout:async()=>{await store.signOut();user=null;await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug,
-back:()=>go('list',{id:null,room:null}),tools:foldTools,clear:()=>{$('q').value='';setPref('who','any');go('list',{q:'',fil:[]})},
+back:()=>go('list',{id:null,room:null}),tools:foldTools,share,emergency,nownext:()=>{turn=(turn+1)%hurry.length;nowPick()},nowclose:()=>$('now').close(),clear:()=>{$('q').value='';setPref('who','any');go('list',{q:'',fil:[]})},
     cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
     here
   })[D.act]?.();
@@ -1001,9 +1080,10 @@ async function boot(){
   if(err){oops('sign in',err);say('Sign-in didn’t finish: '+err)}
   else if(user&&!user.username)setup();
   else if(back.has('code')){if(user)resume();else say('Sign-in didn’t finish. Please try again in the same browser.')}
-  else if(waiting&&account0==='ready'){say('');waiting()}
-  else if(waiting)tooSoon();
-  waiting=null;
+  else{
+    if(!waiting)followLink();else if(account0==='ready'){say('');waiting()}else tooSoon();
+  }
+  waiting=null;track();
   // Pick up other people's ratings when the page is opened again.
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)refresh()});
 }
