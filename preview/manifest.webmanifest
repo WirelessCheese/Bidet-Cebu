@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Libang",
   "short_name": "Libang",
-  "description": "Find and rate restrooms with bidets.",
+  "description": "Find a good CR near you, and rate the ones you use.",
   "lang": "en-PH",
   "start_url": "./",
   "scope": "./",
