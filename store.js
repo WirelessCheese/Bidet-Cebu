@@ -33,7 +33,7 @@ const store = (() => {
       const id = (await sb.auth.getSession()).data.session?.user.id ?? 'guest', key = 'bidet-data';
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
-      if (saved?.who !== id || saved.app !== 10) saved = null;
+      if (saved?.who !== id || saved.app !== 11) saved = null;
       let version;
       try { version = await call('data_version'); } catch (e) { if (loaded === null && saved) return { ...saved.data, offline: true }; throw e; }
       if (loaded === id + version) return null;
@@ -44,7 +44,7 @@ const store = (() => {
       for (const x of reviews) if (x.has === undefined) x.has = x.soap || x.tissue || x.lock || x.pwd ? { soap: x.soap, tissue: x.tissue, lock: x.lock, pwd: x.pwd } : null;
       const data = { spots, rooms, reviews, photos, reports };
       loaded = id + version;
-      try { user?.admin ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify({ app: 10, who: id, version, at: Date.now(), data })); } catch {}
+      try { user?.admin ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify({ app: 11, who: id, version, at: Date.now(), data })); } catch {}
       return data;
     },
     vouch: (target, on) => call('vouch', { target, is_on: on }),
@@ -68,11 +68,13 @@ const store = (() => {
     drop: (kind, target) => call({ spot: 'delete_spot', room: 'delete_room', rev: 'delete_review', pic: 'delete_photo' }[kind], { target }),
     report: (kind, target, why) => call('report', { kind, target, why }),
     keepReported: target => call('keep_reported', { target }),
+    checkRoom: (target, good) => call('check_room', { target, is_good: good }),
+    setHours: (target, opens, closes) => call('set_hours', { target, new_opens: opens, new_closes: closes }),
     markNear: room => call('mark_near', { target_room: room }),
     showRank: choice => call('show_rank', { choice }),
     merge: (kind, source, target) => call(kind === 'spot' ? 'merge_spots' : 'merge_rooms', { source, target }),
-    addPhoto: async (room, anon, blob) => {
-      const slot = (await call('new_photo', { target_room: room, as_anon: anon }))[0];
+    addPhoto: async (room, anon, blob, print, near) => {
+      const slot = (await call('new_photo', { target_room: room, as_anon: anon, look: print, was_near: near }))[0];
       const { error } = await sb.storage.from('photos').upload(slot.path, blob, { contentType: blob.type });
       if (error) { await call('delete_photo', { target: slot.id }).catch(() => {}); throw error; }
       await call('photo_ready');
