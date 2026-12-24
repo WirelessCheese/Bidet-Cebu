@@ -233,14 +233,22 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
   #chipbar[data-more=lr] #chips{mask:linear-gradient(90deg,#0000 30px,#000 76px,#000 calc(100% - 76px),#0000 calc(100% - 30px))}
 }
 /* several places in one spot */
-.many{display:grid;place-items:center;border-radius:50%;background:var(--ink);color:var(--bg);border:3px solid var(--bg);box-shadow:0 3px 8px #0006;font:700 20px/1 "Baloo 2",Nunito,sans-serif}.many span{padding-top:3px}
+.pin.many text{fill:#10333d;font-weight:800}.many svg{transform-origin:50% 100%;overflow:visible}
+.here{border-radius:50%;background:#1769e0;border:3px solid #fff;box-shadow:0 1px 5px #0007}
 .got{margin:14px 0 0}.got p{margin:2px 0}.got .no{color:var(--soft)}.tick label[hidden]{display:none}
 
 /* an even grid, so nothing jumps around */
 .has{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.has label{min-height:56px;line-height:1.2;font-size:15px;padding:6px}
-.has label:nth-child(4):not([hidden])~label:last-child{grid-column:1/-1;min-height:46px}
+.has label:nth-child(4):not([hidden])~label:nth-child(6):not([hidden])~label:last-child{grid-column:1/-1;min-height:46px}
 /* editing, behind one button */
-.manage{display:grid;gap:2px;background:var(--fill);border-radius:24px;padding:6px;animation:rise .3s var(--spring)}.manage button{width:100%;text-align:start;background:none;border-radius:18px;padding-inline:16px}.manage .acts{margin:0;padding:6px;display:grid}.manage .acts button{text-align:center;background:var(--bg)}
-.rev>button.bad{background:none;padding:4px 0;min-height:40px;font-size:15px}
+.manage{display:grid;gap:2px;background:var(--fill);border-radius:24px;padding:6px}.manage button{width:100%;text-align:start;background:none;border-radius:18px;padding-inline:16px}.manage .acts{margin:0;padding:6px;display:grid}.manage .acts button{text-align:center;background:var(--bg)}
+/* under a rating: vouch on the left, report or delete on the right */
+.does{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}.does .end{margin-inline-start:auto;display:flex;align-items:center}.does button{margin:0}.does .acts{margin:0;justify-content:flex-end}
+.does .end>button,.wrong .flag{background:none!important;min-height:44px;padding:6px 10px;margin-inline-end:-10px;font-size:15px;font-weight:700}.does .flag,.wrong .flag{color:var(--soft)}.wrong .flag{margin-inline-start:-10px}
 /* no hairlines between map pictures at in-between zooms */
 .leaflet-container img.leaflet-tile{width:256.6px!important;height:256.6px!important;mix-blend-mode:normal}
+
+/* the signs on the door */
+.seg.signs{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.signs label{align-content:center;gap:6px;min-height:88px;padding:10px 4px;font-size:15px}.signs label:last-child{grid-column:1/-1;min-height:46px}
+.sign{display:block;flex:none}.signs .sign{height:38px}:is(h2,h3,b)>.sign{display:inline-block;vertical-align:-.18em;margin-inline-end:.4em}
+.ph.mine{height:clamp(240px,42vh,440px);margin:0 0 16px}
