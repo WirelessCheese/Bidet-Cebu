@@ -30,7 +30,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.14.2';
+const VERSION='0.14.3';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -342,18 +342,27 @@ function here(later){
   go('form',{draft:{...blank,name:picked?.name||'',isNew:true,newRoom:true,lat:+c.lat.toFixed(6),lng:+c.lng.toFixed(6),near:closeTo(c)}});
 }
 /* being there: only this device remembers it, and only for a week */
-const WEEK=7*864e5,read1=k=>{try{const x=JSON.parse(pref(k,'[]'));return Array.isArray(x)?x:[]}catch{return[]}},write1=(k,x)=>setPref(k,JSON.stringify(x));
-const visits=()=>read1('here').filter(v=>Date.now()-v.t<WEEK),wasAt=id=>visits().some(v=>v.spot===id);
+// Each account on a shared phone keeps its own list.
+const mineKey=k=>k+'-'+(user?.username||'guest');
+function carry(from,to){
+  for(const k of['here','spots','went','rank']){
+    const a=pref(k+'-'+from,null);if(a==null)continue;
+    if(k==='rank')setPref(k+'-'+to,a);else try{setPref(k+'-'+to,JSON.stringify([...JSON.parse(pref(k+'-'+to,'[]')),...JSON.parse(a)]))}catch{}
+    try{localStorage.removeItem('bidet-'+k+'-'+from)}catch{}
+  }
+}
+const WEEK=7*864e5,read1=k=>{try{const x=JSON.parse(pref(mineKey(k),'[]'));return Array.isArray(x)?x:[]}catch{return[]}},write1=(k,x)=>setPref(mineKey(k),JSON.stringify(x));
+const visits=()=>read1('here').filter(v=>Date.now()-v.t<WEEK),wasAt=id=>visits().some(v=>v.spot===id),kept1=id=>visits().some(v=>v.spot===id&&!v.asked);
 const close=(at,x)=>L.latLng(at.lat,at.lng).distanceTo([x.lat,x.lng])-Math.min(at.acc||0,100)<=200;
 const closeTo=x=>!!me&&Date.now()-(me.t||0)<180000&&close(me,x);
 const addVisit=(id,asked=false)=>write1('here',[...visits().filter(v=>v.spot!==id),{spot:id,t:Date.now(),asked}]);
 const ratedAt=id=>revs.some(r=>r.mine&&rooms.find(m=>m.id===r.room)?.spot===id);
-const hereBtn=s=>ratedAt(s.id)?'':wasAt(s.id)?'<span class="ishere">✓ Saved</span>':closeTo(s)?`<button data-here="${esc(s.id)}">Rate later</button>`:'';
+const hereBtn=s=>ratedAt(s.id)?'':kept1(s.id)?'<span class="ishere">✓ Saved</span>':closeTo(s)?`<button data-here="${esc(s.id)}">Rate later</button>`:'';
 // Never brings up the location question by itself.
 const allowed=async()=>!!me||watch!=null||(await navigator.permissions?.query({name:'geolocation'}).catch(()=>null))?.state==='granted';
 // "Rate later" only shows while you're at the place, so look when one is opened.
 async function lookNear(){
-  const id=S.id,s=spots.find(x=>x.id===id);if(!s||closeTo(s)||wasAt(id)||ratedAt(id))return;
+  const id=S.id,s=spots.find(x=>x.id===id);if(!s||closeTo(s)||kept1(id)||ratedAt(id))return;
   try{if(await allowed()){await askWhere();if(S.id===id&&closeTo(s)&&['detail','room'].includes(S.view))fresh()}}catch{}
 }
 const askWhere=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const at={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(!me||at.acc<=me.acc||at.t-(me.t||0)>120000)me=at;ok(at)},no,{enableHighAccuracy:true,timeout:15000,maximumAge:0}):no(new Error('no location')));
@@ -1043,7 +1052,7 @@ async function saveProfile(){
   const p=S.prof,n=p.username.trim();if(busy)return;
   if(!/^[A-Za-z0-9_]{3,20}$/.test(n)){say('Use 3 to 20 letters, numbers or underscores, with no spaces.');return}
   busy=true;const stop=working(),first=!user?.username;
-  try{await store.saveProfile(n,p.avatar);user=await store.me();setPref('me',JSON.stringify({username:user.username,avatar:user.avatar}));await refresh();stop();busy=false;first?resume():(go('list',{id:null}),note('Saved.'))}
+  try{const old=user?.username||'guest';await store.saveProfile(n,p.avatar);user=await store.me();if(old!==user.username)carry(old,user.username);setPref('me',JSON.stringify({username:user.username,avatar:user.avatar}));await refresh();stop();busy=false;first?resume():(go('list',{id:null}),note('Saved.'))}
   catch(e){stop();oops('profile',e);busy=false;say(why(e))}
 }
 /* backups: a plain zip with the data and every photo */
@@ -1225,7 +1234,7 @@ async function boot(){
   draw();
   // Google and GitHub send people back here with either a code or an error in the address.
   const back=new URLSearchParams(location.search),err=back.get('error_description')||back.get('error')||new URLSearchParams(location.hash.slice(1)).get('error_description');
-  try{user=await store.me();account0='ready';if(user?.username)setPref('me',JSON.stringify({username:user.username,avatar:user.avatar}));else try{localStorage.removeItem('bidet-me')}catch{}}catch(e){account0='failed';oops('session',e)}
+  try{user=await store.me();account0='ready';if(user?.username)carry('guest',user.username);if(user?.username)setPref('me',JSON.stringify({username:user.username,avatar:user.avatar}));else try{localStorage.removeItem('bidet-me')}catch{}}catch(e){account0='failed';oops('session',e)}
   meButton();
   rankUp();
   if(user?.admin)try{kept=await store.backupStatus()}catch(e){oops('backup status',e)}
