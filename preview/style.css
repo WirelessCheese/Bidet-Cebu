@@ -243,4 +243,4 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 .manage{display:grid;gap:2px;background:var(--fill);border-radius:24px;padding:6px;animation:rise .3s var(--spring)}.manage button{width:100%;text-align:start;background:none;border-radius:18px;padding-inline:16px}.manage .acts{margin:0;padding:6px;display:grid}.manage .acts button{text-align:center;background:var(--bg)}
 .rev>button.bad{background:none;padding:4px 0;min-height:40px;font-size:15px}
 /* no hairlines between map pictures at in-between zooms */
-.leaflet-container img.leaflet-tile{width:256.6px!important;height:256.6px!important}
+.leaflet-container img.leaflet-tile{width:256.6px!important;height:256.6px!important;mix-blend-mode:normal}

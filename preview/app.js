@@ -141,10 +141,10 @@ function glide(at,z){
   stopRoll();
   if(px<1&&dz<.01)return;
   if(still.matches||document.hidden||map.getSize().x<60||map.getSize().y<60){gliding=null;map.setView(c,z,{animate:false});return}
-  gliding=[c,z];map.flyTo(c,z,{duration:Math.min(1.5,.45+dz*.11+Math.min(px,2500)/4500)});
+  gliding=null;map.flyTo(c,z,{duration:Math.min(1.5,.45+dz*.11+Math.min(px,2500)/4500)});gliding=[c,z];
 }
-map.on('moveend',()=>{if(gliding&&map.getCenter().distanceTo(gliding[0])<5&&Math.abs(map.getZoom()-gliding[1])<.01)gliding=null});
-map.on('dragstart',()=>{gliding=null});
+// Arrived, or the person moved the map themselves.
+map.on('moveend dragstart',()=>{gliding=null});
 // Jump to the end if something needs the final position now.
 function land(){if(!gliding)return;const[c,z]=gliding;gliding=null;map.stop();map.setView(c,z,{animate:false})}
 // The mouse wheel zooms continuously, not one step at a time. Same for two fingers on a laptop.
@@ -276,7 +276,7 @@ function showNames(){
   const el=$('names');if(!el)return;const a=near0(),c=map.getCenter().wrap(),have=map.getZoom()<16||S.mv?[]:around(c,30).slice(0,3),taken=have.map(([x])=>plain(x.name));
   const rest=a.filter(([x])=>!taken.includes(plain(x.name)));
   el.innerHTML=(have.length?`<b>Already on Libang here. Tap to rate it.</b><div class="chips wrap">${have.map(([x])=>`<button data-pick="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`:'')
-    +(rest.length?`<b>At one of these? Tap to move the pin there.</b><div class="chips wrap">${rest.map(([x])=>`<button data-name="${names.list.indexOf(x)}" aria-pressed="${picked===x}">${esc(x.name)}</button>`).join('')}</div>`:'');
+    +(rest.length?`<b>At one of these? Tap to move the pin there.</b><div class="chips wrap">${rest.map(([x])=>`<button data-name="${names.list.indexOf(x)}" aria-pressed="${picked?.name===x.name}">${esc(x.name)}</button>`).join('')}</div>`:'');
 }
 async function findNames(){
   if(S.view!=='place'||map.getZoom()<16)return;const c=map.getCenter().wrap(),id=++asking;
