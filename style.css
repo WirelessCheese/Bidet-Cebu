@@ -216,3 +216,40 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 }
 
 .blank{display:block;width:34px;height:34px;border-radius:50%;background:var(--fill)}
+
+/* which CRs to show: a small list that looks like the other filters */
+.chips select{flex:none;width:auto;min-height:44px;padding:9px 38px 9px 16px;border:0;border-radius:24px;font-size:15px;font-weight:700;appearance:none;field-sizing:content;cursor:pointer;background:var(--fill);color:var(--ink)}
+.chips select{background-image:linear-gradient(45deg,#0000 50%,currentColor 51%),linear-gradient(-45deg,#0000 50%,currentColor 51%);background-size:7px 7px;background-repeat:no-repeat;background-position:right 21px center,right 14px center}
+.chips select option{background:var(--bg);color:var(--ink)}
+.chips select.on{background-color:var(--main)!important;color:var(--on)}
+@media(max-width:679px){#chipbar{display:contents}#chips select{min-height:42px;padding-block:6px;background-color:var(--bg);box-shadow:0 2px 8px #0b3a4633}}
+#chipl,#chipr{display:none}#chipl svg,#chipr svg{display:block;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:680px){
+  #chipbar{position:relative;min-width:0}
+  #chipl,#chipr{position:absolute;z-index:2;top:50%;margin-top:-20px;width:40px;height:40px;min-height:0;padding:0;place-items:center;border-radius:50%;background:var(--main);color:var(--on);box-shadow:0 2px 8px #0005}
+  #chipl{left:-6px}#chipr{right:-6px}#chipbar[data-more*=l] #chipl,#chipbar[data-more*=r] #chipr{display:grid}
+  #chipbar[data-more=r] #chips{mask:linear-gradient(90deg,#000 calc(100% - 76px),#0000 calc(100% - 30px))}
+  #chipbar[data-more=l] #chips{mask:linear-gradient(270deg,#000 calc(100% - 76px),#0000 calc(100% - 30px))}
+  #chipbar[data-more=lr] #chips{mask:linear-gradient(90deg,#0000 30px,#000 76px,#000 calc(100% - 76px),#0000 calc(100% - 30px))}
+}
+/* several places in one spot */
+.pin.many text{fill:#10333d;font-weight:800}.many svg{transform-origin:50% 100%;overflow:visible}
+.here{border-radius:50%;background:#1769e0;border:3px solid #fff;box-shadow:0 1px 5px #0007}
+.got{margin:14px 0 0}.got p{margin:2px 0}.got .no{color:var(--soft)}.tick label[hidden]{display:none}
+
+/* an even grid, so nothing jumps around */
+.has{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.has label{min-height:56px;line-height:1.2;font-size:15px;padding:6px}
+.has label:nth-child(4):not([hidden])~label:nth-child(6):not([hidden])~label:last-child{grid-column:1/-1;min-height:46px}
+/* editing, behind one button */
+.manage{display:grid;gap:2px;background:var(--fill);border-radius:24px;padding:6px}.manage button{width:100%;text-align:start;background:none;border-radius:18px;padding-inline:16px}.manage .acts{margin:0;padding:6px;display:grid}.manage .acts button{text-align:center;background:var(--bg)}
+/* under a rating: vouch on the left, report or delete on the right */
+.does{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}.does .end{margin-inline-start:auto;display:flex;align-items:center}.does button{margin:0}.does .acts{margin:0;justify-content:flex-end}
+.does .end>button,.wrong .flag{background:none!important;min-height:44px;padding:6px 10px;margin-inline-end:-10px;font-size:15px;font-weight:700}.does .flag,.wrong .flag{color:var(--soft)}.wrong .flag{margin-inline-start:-10px}
+/* no hairlines between map pictures at in-between zooms */
+.leaflet-container img.leaflet-tile{width:256.6px!important;height:256.6px!important;mix-blend-mode:normal}
+
+/* the signs on the door */
+.seg.signs{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.signs label{align-content:center;gap:6px;min-height:88px;padding:10px 4px;font-size:15px}.signs label:last-child{grid-column:1/-1;min-height:46px}
+.sign{display:block;flex:none}.signs .sign{height:38px}:is(h2,h3,b)>.sign{display:inline-block;vertical-align:-.18em;margin-inline-end:.4em}
+.ph.mine{height:clamp(240px,42vh,440px);margin:0 0 16px}
+#msg{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 18px;font-weight:700}#msgtext{flex:1;overflow-wrap:anywhere}#msgx{flex:none;display:grid;place-items:center;width:44px;min-height:44px;padding:0;border-radius:50%;background:none;color:inherit}

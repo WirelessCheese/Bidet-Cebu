@@ -5,8 +5,17 @@ const MARKS=[['IT Park',10.3304,123.9067],['Ayala Center',10.3178,123.905],['SM 
 const KIND={spray:'Bidet hose',built:'Built into toilet',tabo:'Tabo only',none:'No bidet'};
 const ACCESS={free:'Free for anyone',customer:'Customers only',paid:'Pay to use'};
 const RATE=[['pressure','Water pressure','Trickle','Power wash'],['clean','Cleanliness','Avoid','Spotless'],['cond','Bidet condition','Broken or leaking','Like new']];
-const TICK=[['soap','Soap'],['tissue','Tissue'],['lock','Door locks'],['pwd','PWD friendly']];
-const TYPE={Men:'Men',Women:'Women','All-gender':'Unisex, one for all',PWD:'PWD','':'Not sure'};
+const TICK=[['tissue','Tissue'],['soap','Soap'],['sanitizer','Hand sanitizer'],['napkin','Sanitary napkins'],['lock','Door locks'],['pwd','PWD friendly']];
+// Only asked where it makes sense.
+const asks=(k,type)=>k==='napkin'?['Women','All-gender','PWD'].includes(type):k==='pwd'?type!=='PWD':true;
+const WHO={any:'Any CR',Women:'Women’s',Men:'Men’s','All-gender':'Unisex'};
+const TYPE={Men:'Men',Women:'Women','All-gender':'Unisex',PWD:'PWD','':'Not sure'};
+// The signs on the door. Unisex is half of each.
+const MAN='<circle cx="10" cy="4" r="3"/><path d="M6.4 8h7.2a2.6 2.6 0 0 1 2.6 2.6V18a1.3 1.3 0 0 1-2.6 0v-6.2H13v16.7a1.35 1.35 0 0 1-2.7 0V19h-.6v9.5a1.35 1.35 0 0 1-2.7 0V11.8h-.6V18a1.3 1.3 0 0 1-2.6 0v-7.4A2.6 2.6 0 0 1 6.4 8z"/>';
+const WOMAN='<circle cx="10" cy="4" r="3"/><path d="M7 8h6a2.4 2.4 0 0 1 2.3 1.7l2.2 7.2a1.25 1.25 0 0 1-2.4.7l-1.7-5.6h-.3L16 21.5h-3v7a1.2 1.2 0 0 1-2.4 0v-7H9.4v7a1.2 1.2 0 0 1-2.4 0v-7H4l2.9-9.5h-.3l-1.7 5.6a1.25 1.25 0 0 1-2.4-.7l2.2-7.2A2.4 2.4 0 0 1 7 8z"/>';
+const SIGN={Men:MAN,Women:WOMAN,'All-gender':`<svg width="9.5" height="32" viewBox="0 0 9.5 32">${MAN}</svg><svg x="10.5" width="9.5" height="32" viewBox="10.5 0 9.5 32">${WOMAN}</svg>`,
+  PWD:'<circle cx="8" cy="4.5" r="2.8"/><path d="M8 10v8.5h7l2.8 7M8 13.5h5.5M5.4 15.6a6.6 6.6 0 1 0 8.6 8.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'};
+const sign=(type,h=22)=>SIGN[type]?`<svg class="sign" width="${h*.625}" height="${h}" viewBox="0 0 20 32" fill="currentColor" aria-hidden="true">${SIGN[type]}</svg>`:'';
 const LAYOUT={private:'Private room',shared:'Shared','':'Not sure'};
 const YESNO={yes:'Yes',no:'No','':'Not sure'};
 const canUrinal=(type,layout)=>layout==='shared'&&(type==='Men'||type==='All-gender');
@@ -16,8 +25,8 @@ const labels=m=>[m.layout&&LAYOUT[m.layout],m.urinals===true&&'Urinals',m.urinal
 const REASON={photo:{nude:'Nudity or sexual',gore:'Blood or gore',person:'Shows a person',gross:'Poop or just gross',wrong:'Wrong place or CR',spam:'Spam or fake',other:'Something else'},
   review:{words:'Flagged by the word filter',spam:'Fake or spam',gross:'Rude or inappropriate',wrong:'About a different CR',other:'Something else'},
   spot:{closed:'Closed or doesn’t exist',wrong:'Pin or name is wrong',spam:'Fake or a joke',gross:'Rude or inappropriate',other:'Something else'}};
-const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.10.3';
+const FIL=[['bidet','Has a bidet'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
+const VERSION='0.11.3';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -46,18 +55,23 @@ function who(r){
 const tag=b=>b==='admin'?'<span class="tag">Admin</span>':b==='trusted'?'<span class="tag trust">Trusted</span>':'';
 const hosed=k=>k==='spray'||k==='built';
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+// What most people saw there. The newest rating decides a tie, and people who skipped the question don't count.
+const have=r=>Object.fromEntries(TICK.map(([k])=>{const v=r.map(x=>x.has?.[k]).filter(x=>x!=null),y=v.filter(Boolean).length;return[k,v.length?y*2===v.length?v[0]:y*2>v.length:null]}).filter(x=>x[1]!=null));
 // Scores for one CR.
 function stat(m){
   const r=m.r||revs.filter(x=>x.room===m.id).sort((a,b)=>b.at-a.at),last=r[0]||{};
   const f=k=>avg(r.map(x=>x[k]).filter(Number.isFinite));
-  return {r,layout:m.layout,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),pics:pics.filter(p=>p.room===m.id).length,
+  return {r,type:m.type,have:have(r),layout:m.layout,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),pics:pics.filter(p=>p.room===m.id).length,
     score:avg(r.map(x=>avg(RATE.map(k=>x[k[0]]).filter(Number.isFinite))).filter(Number.isFinite))};
 }
-// A place shows the average of its CRs.
+// Which CRs count for the choice in the first filter. Unisex ones are open to everyone, and unclear ones stay in.
+const who0=()=>{const w=pref('who','any');return WHO[w]?w:'any'};
+const suits=t=>{const w=who0();return w==='any'||t===w||t==='All-gender'||t==='PWD'||!t};
+// A place shows the average of its CRs, or only the ones that suit your choice.
 const inSpot=id=>rooms.filter(m=>m.spot===id);
 function sum(s){
-  const all=inSpot(s.id).map(stat),kinds=Object.keys(KIND).filter(k=>all.some(t=>t.kind===k));
-  return {all,n:all.length,kinds,kind:kinds[0],pics:all.reduce((n,t)=>n+t.pics,0),score:avg(all.map(t=>t.score).filter(x=>x!=null))};
+  const every=inSpot(s.id).map(stat),fit=every.filter(t=>suits(t.type)),all=fit.length?fit:every,kinds=Object.keys(KIND).filter(k=>all.some(t=>t.kind===k));
+  return {all,fits:!every.length||!!fit.length,n:all.length,kinds,kind:kinds[0],pics:all.reduce((n,t)=>n+t.pics,0),score:avg(all.map(t=>t.score).filter(x=>x!=null))};
 }
 const roomName=m=>[m.place,m.type&&(m.type==='All-gender'?'Unisex CR':m.type+'’s CR').replace('PWD’s','PWD')].filter(Boolean).join(' · ')||'CR';
 const newId=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
@@ -76,7 +90,20 @@ const meters=(a,o)=>me?L.latLng(a,o).distanceTo([me.lat,me.lng]):null;
 const far=m=>m==null?'':m<950?Math.max(10,Math.round(m/10)*10)+' m away':(m/1000).toFixed(m<1e5?1:0)+' km away';
 const oops=(where,e)=>{errors.push(new Date().toLocaleTimeString()+' '+where+': '+(e?.message||e));errors=errors.slice(-8);console.error(where,e)};
 addEventListener('error',e=>oops('page',e.message));addEventListener('unhandledrejection',e=>oops('page',e.reason));
-const say=t=>{if(t&&sheet==='peek')setSheet('half');$('msg').textContent=t||'';$('msg').hidden=!t;if(t)$('panel').scrollTop=0};
+// Messages can be closed. Good news goes away by itself, problems stay until they're read.
+let msgTimer;
+function say(t,brief){
+  clearTimeout(msgTimer);const m=$('msg');m.getAnimations?.().forEach(a=>a.cancel());
+  if(t&&sheet==='peek')setSheet('half');$('msgtext').textContent=t||'';m.hidden=!t;if(t)$('panel').scrollTop=0;
+  if(t&&brief)msgTimer=setTimeout(hush,4500);
+}
+const note=t=>say(t,true);
+function hush(){
+  clearTimeout(msgTimer);const m=$('msg');if(m.hidden)return;
+  if(still.matches||!m.animate)return say('');
+  m.style.overflow='hidden';const h=m.offsetHeight;
+  m.animate([{height:h+'px',opacity:1},{height:h+'px',opacity:0,offset:.4},{height:0,opacity:0,paddingBlock:0,marginBottom:0}],{duration:460,easing:'ease-in-out'}).onfinish=()=>{m.style.overflow='';say('')};
+}
 
 /* the sheet on phones: drag the handle, or tap it */
 let sheet='half';
@@ -125,9 +152,39 @@ function splash(at){
 
 /* map */
 const HOME=[10.313,123.902];
-const map=L.map('map',{zoomControl:false,minZoom:3,maxZoom:19,worldCopyJump:true}).setView(HOME,14);
+const map=L.map('map',{zoomControl:false,minZoom:3,maxZoom:19,worldCopyJump:true,zoomSnap:0,scrollWheelZoom:false}).setView(HOME,14);
+/* moving the map: it glides there, so you can see where you're going */
+let gliding=null,roll=null;
+function glide(at,z){
+  const c=L.latLng(at),here=map.getCenter(),px=map.project(here,Math.min(z,map.getZoom())).distanceTo(map.project(c,Math.min(z,map.getZoom()))),dz=Math.abs(z-map.getZoom());
+  stopRoll();
+  if(px<1&&dz<.01)return;
+  if(still.matches||document.hidden||map.getSize().x<60||map.getSize().y<60){gliding=null;map.setView(c,z,{animate:false});return}
+  gliding=null;map.flyTo(c,z,{duration:Math.min(1.5,.45+dz*.11+Math.min(px,2500)/4500)});gliding=[c,z];
+}
+// Arrived, or the person moved the map themselves.
+map.on('moveend dragstart',()=>{gliding=null});
+// Jump to the end if something needs the final position now.
+function land(){if(!gliding)return;const[c,z]=gliding;gliding=null;map.stop();map.setView(c,z,{animate:false})}
+// The mouse wheel zooms continuously, not one step at a time. Same for two fingers on a laptop.
+function stopRoll(){if(!roll)return;cancelAnimationFrame(roll.id);roll=null;map._moveEnd(true)}
+$('map').addEventListener('pointerdown',stopRoll,true);
+$('map').addEventListener('wheel',e=>{
+  e.preventDefault();
+  const step=-e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1)*(e.ctrlKey&&Math.abs(e.deltaY)<50?.012:.0055),lim=z=>Math.max(map.getMinZoom(),Math.min(map.getMaxZoom(),z));
+  if(!roll){gliding=null;map.stop();map._moveStart(true,false);roll={z:map.getZoom(),goal:map.getZoom(),t:performance.now()};roll.id=requestAnimationFrame(rolling)}
+  roll.goal=lim(roll.goal+Math.max(-1,Math.min(1,step)));
+  // Zoom around the mouse, or around the pin while placing one.
+  roll.p=S.view==='place'?map.getSize().divideBy(2):map.mouseEventToContainerPoint(e);roll.at=map.containerPointToLatLng(roll.p);
+},{passive:false});
+function rolling(t){
+  const w=roll;if(!w)return;const left=w.goal-w.z,done=Math.abs(left)<.004;
+  w.z=done||still.matches?w.goal:w.z+left*(1-Math.exp(-Math.min(50,Math.max(1,t-w.t))/85));w.t=t;
+  map._move(map.unproject(map.project(w.at,w.z).subtract(w.p).add(map.getSize().divideBy(2)),w.z),w.z);
+  if(done){roll=null;map._moveEnd(true)}else w.id=requestAnimationFrame(rolling);
+}
 L.control.zoom({position:'bottomright'}).addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,keepBuffer:4,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
 const pins=L.layerGroup().addTo(map),dot=L.layerGroup().addTo(map);
 const spotName=()=>{if(S.view!=='place')return;const c=map.getCenter();const a=area(c.lat,c.lng);$('where').textContent=a;$('where').hidden=!a};
 map.on('move',spotName);
@@ -135,11 +192,82 @@ map.on('move',spotName);
 map.on('movestart',()=>$('aim').classList.add('up'));map.on('moveend',()=>$('aim').classList.remove('up'));
 const landed=new Map();
 new ResizeObserver(()=>map.invalidateSize()).observe($('mapbox'));
-function drawPins(){
-  const dim=S.view==='place';pins.clearLayers();
-  for(const s of dim?spots:shown()){const t=sum(s),big=s.id===S.id&&S.view!=='list',w=big?48:36,h=w*1.3,fall=landed.get(s.id)!==big;landed.set(s.id,big);
-    L.marker([s.lat,s.lng],{interactive:!dim,opacity:dim?.55:1,title:s.name,alt:s.name,zIndexOffset:big?1000:0,icon:L.divIcon({className:'pin',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg${fall?' class="fall"':''} width="${w}" height="${h}" viewBox="0 0 40 52"><path d="M20 1C28 12 38 21 38 32a18 18 0 0 1-36 0C2 21 12 12 20 1z" fill="${col(t)}" stroke="#fff" stroke-width="2.5"/><path d="M9 31c0-5 3-10 6-13" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><text x="21" y="39">${t.kind==='none'?'×':num(t.score)}</text></svg>`})}).on('click',()=>open(s.id)).addTo(pins)}
+// Pins too close to tap apart become one bubble with how many places are in it.
+const NEAR=46;
+function bunch(list){
+  const z=map.getZoom();if(z>=map.getMaxZoom())return list.map(s=>[s]);
+  // Together stays together a little longer, so nothing flickers right at the edge.
+  const cell=NEAR*1.2,grid=new Map(),out=[],was=s=>{const w=spotAt.get(s.id);return w?.many?w.ll:null};
+  for(const s of list){
+    const p=map.project([s.lat,s.lng],z),x=Math.floor(p.x/cell),y=Math.floor(p.y/cell),w=was(s);let hit=null,min=cell;
+    for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const g of grid.get((x+i)+','+(y+j))||[]){const d=p.distanceTo(g.p);if(d<min&&(d<NEAR||(w&&w===was(g[0])))){min=d;hit=g}}
+    if(hit)hit.push(s);else{const g=[s];g.p=p;out.push(g);const k=x+','+y;grid.has(k)?grid.get(k).push(g):grid.set(k,[g])}
+  }
+  return out;
 }
+// What's on the map now, so only what changed moves.
+let items=[],shownPins=new Map(),spotAt=new Map();
+function drawPins(){
+  const dim=S.view==='place',on=S.view!=='list'&&!dim&&spots.find(s=>s.id===S.id);
+  // The one you're looking at always keeps its own pin.
+  items=(dim?spots:shown()).filter(s=>s!==on).map(s=>[s,sum(s)]);items.on=on?[on,sum(on)]:null;items.dim=dim;arrange();
+}
+const bit=el=>el?.getElement()?.firstElementChild;
+// Moves pins across the map itself, so they stay on course even while it's zooming.
+let moving=[];
+const ease=t=>t<.5?4*t*t*t:1-(2-2*t)**3/2;
+function travel(m,from,to,ms,done){moving=moving.filter(x=>x.m!==m);m.setLatLng(from);moving.push({m,from:L.latLng(from),to:L.latLng(to),t0:performance.now(),ms,done});if(moving.length===1)requestAnimationFrame(step)}
+function step(now){
+  const ended=[];
+  for(const x of moving){
+    const t=Math.max(0,Math.min(1,(now-x.t0)/x.ms)),e=ease(t);
+    if(!map._animatingZoom)x.m.setLatLng([x.from.lat+(x.to.lat-x.from.lat)*e,x.from.lng+(x.to.lng-x.from.lng)*e]);
+    if(t===1)ended.push(x);
+  }
+  moving=moving.filter(x=>!ended.includes(x));for(const x of ended){x.m.setLatLng(x.to);x.done?.()}
+  if(moving.length)requestAnimationFrame(step);
+}
+function arrange(){
+  const info=new Map(items.map(([s,t])=>[s.id,t])),list=items.map(x=>x[0]),move=!still.matches&&spotAt.size>0;
+  const groups=items.dim?list.map(s=>[s]):bunch(list),next=new Map(),at=new Map();
+  if(items.on){groups.push([items.on[0]]);info.set(items.on[0].id,items.on[1])}
+  for(const g of groups){
+    const many=g.length>1,big=!many&&items.on?.[0]===g[0],t=many?null:info.get(g[0].id),ll=many?L.latLngBounds(g.map(s=>[s.lat,s.lng])).getCenter():L.latLng(g[0].lat,g[0].lng);
+    const key=many?'+'+g.map(s=>s.id).sort().join():[g[0].id,big,items.dim,g[0].name,g[0].lat,g[0].lng,col(t),t.kind==='none',num(t.score)].join('|');
+    g.forEach(s=>at.set(s.id,{ll,many}));
+    const had=shownPins.get(key);if(had){next.set(key,had);shownPins.delete(key);continue}
+    // Coming out of a bubble, slide from there. Otherwise a new pin drops in.
+    const from=move&&!many&&spotAt.get(g[0].id),out=from&&from.many;
+    const m=many?bubble(g,ll):pin(g[0],t,big,items.dim,!out);next.set(key,m);
+    if(out){travel(m,from.ll,ll,430);bit(m)?.animate?.([{scale:.6,opacity:.5},{scale:1.06,opacity:1,offset:.7},{scale:1}],{duration:430,easing:'ease-out'})}
+    // The pins arrive first, then become the bubble.
+    else if(many&&move)bit(m)?.animate?.([{scale:.7,opacity:0},{scale:.9,opacity:1,offset:.3},{scale:1.1,offset:.65},{scale:1}],{duration:340,delay:g.some(s=>spotAt.get(s.id)?.many===false)?210:0,fill:'backwards',easing:'ease-out'});
+  }
+  for(const m of shownPins.values()){
+    const to=move&&m.spot&&at.get(m.spot),el=bit(m);
+    if(to?.many&&el?.animate){m.getElement().style.pointerEvents='none';m.setZIndexOffset(-500);travel(m,m.getLatLng(),to.ll,290,()=>m.remove());el.animate([{scale:1},{scale:.82}],{duration:290,easing:'ease-in-out',fill:'forwards'})}
+    else m.remove();
+  }
+  shownPins=next;spotAt=at;
+}
+// A little splash of drops with how many places are in it. Always light blue, so it can't be mistaken for a rating.
+const SHAPE='M20 1C28 12 38 21 38 32a18 18 0 0 1-36 0C2 21 12 12 20 1z';
+function bubble(g,ll){
+  const n=g.length,w=n>99?64:n>9?58:52,h=w*56/60,name=n+' places here. Tap to zoom in.',back=a=>`<path d="${SHAPE}" transform="translate(10 3) rotate(${a} 20 50)" fill="#1795b0" stroke="#fff" stroke-width="2.5"/>`;
+  return L.marker(ll,{title:name,alt:name,zIndexOffset:500,icon:L.divIcon({className:'pin many',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg width="${w}" height="${h}" viewBox="0 0 60 56">${back(-27)}${back(27)}<path d="${SHAPE}" transform="translate(10 3)" fill="#7fe0ee" stroke="#fff" stroke-width="2.5"/><text x="30" y="${n>99?41:43}" style="font-size:${n>99?16:n>9?20:23}px">${n>999?'999+':n}</text></svg>`})}).on('click',()=>split(L.latLngBounds(g.map(s=>[s.lat,s.lng])))).addTo(pins);
+}
+// Zooms in until they fit between the search bar and the list.
+function split(b){
+  const top=innerWidth<680?130:50,bottom=50,max=map.getMaxZoom(),z=Math.min(max,Math.max(map.getZoom()+1,Math.min(max,map.getBoundsZoom(b,false,L.point(90,top+bottom)))));
+  glide(map.unproject(map.project(b.getCenter(),z).subtract([0,(top-bottom)/2]),z),z);
+}
+function pin(s,t,big,dim,drop){
+  const w=big?48:36,h=w*1.3,fall=drop&&landed.get(s.id)!==big;landed.set(s.id,big);
+  const m=L.marker([s.lat,s.lng],{interactive:!dim,opacity:dim?.55:1,title:s.name,alt:s.name,zIndexOffset:big?1000:0,icon:L.divIcon({className:'pin',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg${fall?' class="fall"':''} width="${w}" height="${h}" viewBox="0 0 40 52"><path d="M20 1C28 12 38 21 38 32a18 18 0 0 1-36 0C2 21 12 12 20 1z" fill="${col(t)}" stroke="#fff" stroke-width="2.5"/><path d="M9 31c0-5 3-10 6-13" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><text x="21" y="39">${t.kind==='none'?'×':num(t.score)}</text></svg>`})}).on('click',()=>open(s.id)).addTo(pins);m.spot=s.id;return m;
+}
+// Regroup while zooming too, not only at the end.
+let regrouped=0;
+map.on('zoom',()=>{const n=performance.now();if(n-regrouped>90){regrouped=n;arrange()}});map.on('zoomend',arrange);
 /* GPS */
 function locate(){
   if(!navigator.geolocation)return say('This browser can’t share your location.');
@@ -155,8 +283,8 @@ function locate(){
     now.t=Date.now();if(!follow&&me&&now.acc>me.acc&&(L.latLng(now).distanceTo(me)<=now.acc||now.t-me.t<10000))return;
     me=now;
     dot.clearLayers();
-    L.circle([me.lat,me.lng],{radius:me.acc,color:'#1769e0',weight:1,fillOpacity:.12,interactive:false}).addTo(dot);
-    L.circleMarker([me.lat,me.lng],{radius:8,color:'#fff',weight:3,fillColor:'#1769e0',fillOpacity:1,interactive:false}).addTo(dot);
+    L.circle([me.lat,me.lng],{radius:me.acc,color:'#1769e0',stroke:false,fillOpacity:.12,interactive:false}).addTo(dot);
+    L.marker([me.lat,me.lng],{interactive:false,keyboard:false,zIndexOffset:-1000,icon:L.divIcon({className:'here',iconSize:[20,20]})}).addTo(dot);
     if(follow){best=now;found();if(now.acc<=5)settle()}
   },e=>{
     oops('gps',e);if(e.code!==1&&best)return;clearTimeout(timer);
@@ -165,7 +293,7 @@ function locate(){
   },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
 }
 function found(){
-  say('');map.setView([me.lat,me.lng],S.view==='place'?19:16,{animate:false});
+  say('');glide([me.lat,me.lng],S.view==='place'?19:16);
   if(S.view==='place')$('acc').textContent='Accurate to about '+Math.round(me.acc)+' m, and still improving. You can carry on if the pin looks right.';else fresh();
 }
 function settle(){
@@ -182,7 +310,7 @@ function showNames(){
   const el=$('names');if(!el)return;const a=near0(),c=map.getCenter().wrap(),have=map.getZoom()<16||S.mv?[]:around(c,30).slice(0,3),taken=have.map(([x])=>plain(x.name));
   const rest=a.filter(([x])=>!taken.includes(plain(x.name)));
   el.innerHTML=(have.length?`<b>Already on Libang here. Tap to rate it.</b><div class="chips wrap">${have.map(([x])=>`<button data-pick="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`:'')
-    +(rest.length?`<b>At one of these? Tap to move the pin there.</b><div class="chips wrap">${rest.map(([x])=>`<button data-name="${names.list.indexOf(x)}" aria-pressed="${picked===x}">${esc(x.name)}</button>`).join('')}</div>`:'');
+    +(rest.length?`<b>At one of these? Tap to move the pin there.</b><div class="chips wrap">${rest.map(([x])=>`<button data-name="${names.list.indexOf(x)}" aria-pressed="${picked?.name===x.name}">${esc(x.name)}</button>`).join('')}</div>`:'');
 }
 async function findNames(){
   if(S.view!=='place'||map.getZoom()<16)return;const c=map.getCenter().wrap(),id=++asking;
@@ -195,38 +323,49 @@ async function findNames(){
   }catch(e){oops('names',e)}
 }
 map.on('moveend',()=>{
-  if(S.view!=='place')return;if(picked&&map.getCenter().distanceTo(picked)>40)picked=null;
+  if(S.view!=='place')return;if(picked&&!gliding&&map.getCenter().distanceTo(picked)>40)picked=null;
   showNames();clearTimeout(look);look=setTimeout(findNames,900);
 });
-function pickName(i){settle();picked=names.list[i];map.setView([picked.lat,picked.lng],19,{animate:false});showNames();say('')}
+function pickName(i){settle();const x=names.list[i];glide([x.lat,x.lng],19);picked=x;showNames();say('')}
 function here(){
-  settle();
+  // Still zooming in: let them see where the pin ends up first.
+  const early=gliding&&map.getZoom()<16;settle();land();if(early)return;
   // Too far out to place a pin properly, so zoom in first.
-  if(map.getZoom()<16){map.setZoom(18,{animate:false});$('acc').textContent='Zoomed in so you can put the pin exactly on the CR.';return}
+  if(map.getZoom()<16){glide(map.getCenter(),18);$('acc').textContent='Zoomed in so you can put the pin exactly on the CR.';return}
   const c=map.getCenter().wrap();
-  if(S.mv){const id=S.mv;return act(async()=>store.moveSpot(id,+c.lat.toFixed(6),+c.lng.toFixed(6),await lookUp(c.lat,c.lng)),()=>{open(id);say('Pin moved.')},'move')}
+  if(S.mv){const id=S.mv;return act(async()=>store.moveSpot(id,+c.lat.toFixed(6),+c.lng.toFixed(6),await lookUp(c.lat,c.lng)),()=>{open(id);note('Pin moved.')},'move')}
   go('form',{draft:{...blank,name:picked?.name||'',isNew:true,newRoom:true,lat:+c.lat.toFixed(6),lng:+c.lng.toFixed(6)}});
 }
 /* list */
 function shown(){
   const q=S.q.trim().toLowerCase(),f=S.fil;
   // One CR has to match every filter, not a mix of different CRs.
-  const ok=t=>(!f.includes('bidet')||hosed(t.kind))&&(!f.includes('strong')||t.pressure>=4)&&(!f.includes('clean')||t.clean>=4)&&(!f.includes('free')||t.access==='free')&&(!f.includes('private')||t.layout==='private')&&(!f.includes('photo')||t.pics);
-  return spots.map(s=>[s,sum(s)]).filter(([s,t])=>(!q||(s.name+' '+areaOf(s)).toLowerCase().includes(q))&&(!f.length||t.all.some(ok)))
+  const ok=t=>(!f.includes('bidet')||hosed(t.kind))&&(!f.includes('strong')||t.pressure>=4)&&(!f.includes('clean')||t.clean>=4)&&(!f.includes('free')||t.access==='free')&&(!f.includes('private')||t.layout==='private')&&(!f.includes('photo')||t.pics)&&(!f.includes('pwd')||t.type==='PWD'||t.have.pwd);
+  return spots.map(s=>[s,sum(s)]).filter(([s,t])=>t.fits&&(!q||(s.name+' '+areaOf(s)).toLowerCase().includes(q))&&(!f.length||t.all.some(ok)))
     .sort(([a,x],[b,y])=>S.near&&me?meters(a.lat,a.lng)-meters(b.lat,b.lng):(y.score??-1)-(x.score??-1)).map(x=>x[0]);
 }
-const chips=()=>{$('chips').innerHTML=`<button data-act="nearest" aria-pressed="${S.near}">Nearest</button>`+FIL.map(([k,n])=>`<button data-fil="${k}" aria-pressed="${S.fil.includes(k)}">${n}</button>`).join('')};
+const chips=()=>{const w=who0();$('chips').innerHTML=`<select id="who" aria-label="Which CRs to show"${w==='any'?'':' class="on"'}>${Object.entries(WHO).map(([v,n])=>`<option value="${v}"${v===w?' selected':''}>${n}</option>`).join('')}</select><button data-act="nearest" aria-pressed="${S.near}">Nearest</button>`+FIL.map(([k,n])=>`<button data-fil="${k}" aria-pressed="${S.fil.includes(k)}">${n}</button>`).join('');ends()};
+/* arrows and mouse wheel for the filters, since a mouse can't swipe */
+function ends(){const c=$('chips'),max=c.scrollWidth-c.clientWidth;$('chipbar').dataset.more=max<4?'':(c.scrollLeft>3?'l':'')+(c.scrollLeft<max-3?'r':'')}
+$('chips').addEventListener('scroll',ends,{passive:true});new ResizeObserver(ends).observe($('chips'));document.fonts?.ready.then(ends);
+let chipTo=0,chipAt=-1e9;
+$('chips').addEventListener('wheel',e=>{
+  const c=$('chips'),d=Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY*(e.deltaMode?30:1):0,base=e.timeStamp-chipAt<300?chipTo:c.scrollLeft,to=Math.max(0,Math.min(c.scrollWidth-c.clientWidth,base+d));
+  if(d&&Math.abs(to-c.scrollLeft)>1){e.preventDefault();chipTo=to;chipAt=e.timeStamp;c.scrollTo({left:to,behavior:still.matches?'auto':'smooth'})}
+},{passive:false});
+for(const[id,d]of[['chipl',-1],['chipr',1]])$(id).addEventListener('click',()=>$('chips').scrollBy({left:d*$('chips').clientWidth*.65,behavior:still.matches?'auto':'smooth'}));
 const cam='<svg class="cam" width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="Has photos"><path fill="currentColor" fill-rule="evenodd" d="M8 5l1.5-2h5L16 5h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm4 3a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>';
+const TYPE1={Men:'Men’s',Women:'Women’s','All-gender':'Unisex',PWD:'PWD'};
 function list(){
   const a=shown();
   if(!ready)return'<p><small>Loading CRs…</small></p>';
   if(!spots.length)return`<div class="empty"><h2>No CRs marked yet</h2><p>Be the first. Pick a CR you know, drop a pin on it, then rate the water pressure and how clean it is.</p><button class="go" data-act="add">Mark the first one</button></div>`;
   if(!a.length)return`<div class="empty"><h2>Nothing matches</h2><p>Try a different search or turn off a filter.</p><button data-act="clear">Clear filters</button></div>`;
-  return a.map(s=>{const t=sum(s);return`<button class="row" data-open="${esc(s.id)}"><span class="sc" style="--c:${col(t)}">${t.kind==='none'?'×':num(t.score)}</span><span class="grow"><b>${esc(s.name)}</b><small>${esc([far(meters(s.lat,s.lng)),t.n>1?t.n+' CRs':KIND[t.kind],areaOf(s)].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`}).join('');
+  return a.map(s=>{const t=sum(s);return`<button class="row" data-open="${esc(s.id)}"><span class="sc" style="--c:${col(t)}">${t.kind==='none'?'×':num(t.score)}</span><span class="grow"><b>${esc(s.name)}</b><small>${esc([far(meters(s.lat,s.lng)),t.n>1?t.n+' CRs':KIND[t.kind],t.n===1&&who0()!=='any'&&(TYPE1[t.all[0].type]||'Type not sure'),areaOf(s)].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`}).join('');
 }
 const flag='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1h1.6v1H13l-2 3.5L13 9H4.6v6H3z"/></svg>';
 const badge=t=>`<span class="sc" style="--c:${col(t)}">${t.kind==='none'?'×':num(t.score)}</span>`;
-const roomRow=(m,act)=>{const t=stat(m);return`<button class="row" ${act}="${esc(m.id)}">${badge(t)}<span class="grow"><b>${esc(roomName(m))}</b><small>${esc([...labels(m),KIND[t.kind],t.r.length+(t.r.length===1?' rating':' ratings')].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`};
+const roomRow=(m,act)=>{const t=stat(m);return`<button class="row" ${act}="${esc(m.id)}">${badge(t)}<span class="grow"><b>${sign(m.type,19)}${esc(roomName(m))}</b><small>${esc([...labels(m),KIND[t.kind],t.r.length+(t.r.length===1?' rating':' ratings')].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`};
 // Looks up the area's name once, when a place outside Metro Cebu is added.
 async function lookUp(lat,lng){
   if(area(lat,lng))return'';
@@ -238,6 +377,31 @@ async function lookUp(lat,lng){
 }
 const day=t=>new Date(t).toLocaleDateString('en-PH',{month:'short',day:'numeric',year:'numeric'});
 const canDrop=(x,posts)=>user?.admin||(x.mine&&posts.every(p=>p.mine));
+// Opens and closes smoothly, so the page doesn't jump when the space goes away.
+let folding=false;
+function fold(el,open,done){
+  if(still.matches||!el)return done?.();
+  const box=$('panel'),b=box.getBoundingClientRect(),h=el.offsetHeight,y=box.scrollTop,ms=open?560:500,t0=performance.now();
+  // Scroll together with it: down far enough to see the menu, or gently back up as it closes.
+  const top=document.querySelector('[data-act=tools]').getBoundingClientRect().top-b.top-12,to=open?y+Math.max(0,Math.min(top,el.getBoundingClientRect().bottom-b.bottom+20)):Math.min(y,box.scrollHeight-h-box.clientHeight);
+  folding=true;el.style.overflow='hidden';
+  const f=now=>{
+    const t=Math.max(0,Math.min(1,(now-t0)/ms)),e=ease(t),v=open?e:1-e;
+    if(!el.isConnected){folding=false;return}
+    el.style.height=h*v+'px';el.style.paddingBlock=6*Math.min(1,v*3)+'px';el.style.opacity=Math.min(1,v*1.5);box.scrollTop=y+(to-y)*e;
+    if(t<1)return requestAnimationFrame(f);
+    folding=false;if(open)el.style.cssText='';done?.();
+  };f(t0);
+}
+function foldTools(){
+  if(folding)return;S.sure=null;
+  if(!S.tools){S.tools=true;const y=$('panel').scrollTop;draw();$('panel').scrollTop=y;return fold(document.querySelector('.manage'),true)}
+  const b=document.querySelector('[data-act=tools]');b.textContent='Edit';b.setAttribute('aria-expanded','false');
+  fold(document.querySelector('.manage'),false,()=>{const y=$('panel').scrollTop;S.tools=false;draw();$('panel').scrollTop=y});
+}
+// Everything for fixing or removing things sits behind one button.
+const manage=(tools,first='')=>!tools&&!first?'':`<div class="acts">${first}${tools?`<button data-act="tools" aria-expanded="${!!S.tools}">${S.tools?'Close editing':'Edit'}</button>`:''}</div>${tools&&S.tools?`<div class="manage">${tools}</div>`:''}`;
+const roomTools=m=>`${m.mine||user?.admin?`<button data-edit="room" data-id="${esc(m.id)}">Edit CR details</button>`:''}${user?.admin&&inSpot(m.spot).length>1?`<button data-merge="room" data-id="${esc(m.id)}">Merge with another CR</button>`:''}`;
 function detail(){
   const s=spots.find(x=>x.id===S.id);if(!s)return'<p>This place was removed.</p><button data-act="back">Back to the list</button>';
   const t=sum(s),rs=inSpot(s.id).sort((a,b)=>(stat(b).score??-1)-(stat(a).score??-1)),posts=[...rs,...rs.flatMap(m=>[...revs,...pics].filter(p=>p.room===m.id))];
@@ -245,13 +409,13 @@ function detail(){
 <div class="head">${badge(t)}<div><h2>${esc(s.name)}</h2><small>${esc([areaOf(s),far(meters(s.lat,s.lng))].filter(Boolean).join(' · '))}</small></div></div>
 <div class="acts"><a href="https://www.google.com/maps/dir/?api=1&destination=${+s.lat},${+s.lng}" target="_blank" rel="noopener">Directions</a></div>
 ${rs.length===1?roomBody(rs[0]):rs.length?`<h3>${rs.length} CRs here</h3>${rs.map(m=>roomRow(m,'data-room')).join('')}`:'<p>No CRs listed here yet.</p>'}
-<div class="acts"><button data-act="newroom">Add another CR here</button>${s.mine||user?.admin?`<button data-edit="spot" data-id="${esc(s.id)}">Edit name</button><button data-move="${esc(s.id)}">Move pin</button>`:''}${user?.admin&&spots.length>1?'<button data-merge="spot">Merge with another place</button>':''}${canDrop(s,posts)?ask('spot',s.id,'Delete this place','Yes, delete it with everything in it'):''}</div>
-${s.mine?'':`<p class="wrong"><button class="flag" data-rep="spot" data-id="${esc(s.id)}">${flag}Report this place</button></p>`}`;
+${manage((rs.length===1?roomTools(rs[0]):'')+(s.mine||user?.admin?`<button data-edit="spot" data-id="${esc(s.id)}">Edit name</button><button data-move="${esc(s.id)}">Move pin</button>`:'')+(user?.admin&&spots.length>1?'<button data-merge="spot">Merge with another place</button>':'')+(canDrop(s,posts)?ask('spot',s.id,'Delete this place','Yes, delete it with everything in it'):''),'<button data-act="newroom">Add another CR here</button>')}
+${s.mine||user?.admin?'':`<p class="wrong"><button class="flag" data-rep="spot" data-id="${esc(s.id)}">${flag}Report this place</button></p>`}`;
 }
 function room(){
   const m=rooms.find(x=>x.id===S.room),s=m&&spots.find(x=>x.id===m.spot);
   if(!s)return'<p>This CR was removed.</p><button data-act="back">Back to the list</button>';
-  return`<button data-open="${esc(s.id)}">Back to ${esc(s.name)}</button><div class="head">${badge(stat(m))}<div><h2>${esc(roomName(m))}</h2><small>${esc(s.name)}</small></div></div>${roomBody(m,true)}`;
+  return`<button data-open="${esc(s.id)}">Back to ${esc(s.name)}</button><div class="head">${badge(stat(m))}<div><h2>${sign(m.type,26)}${esc(roomName(m))}</h2><small>${esc(s.name)}</small></div></div>${roomBody(m,true)}`;
 }
 const vouchBtn=r=>r.mine?(r.vouches?`<small class="vn">${r.vouches} ${r.vouches==1?'person vouches':'people vouch'} for this</small>`:''):`<button class="vouch" data-vouch="${esc(r.id)}" aria-pressed="${!!r.vouched}">${r.vouched?'Vouched':'Vouch'}${r.vouches?' · '+r.vouches:''}</button>`;
 async function vouch(id){
@@ -274,16 +438,22 @@ ${(mine||user?.admin)&&!p.badge?`<div class="card"><b>${mine?'Your way':'Progres
 ${user?.admin&&p.badge!=='admin'?`<div class="card" style="margin-top:12px"><b>Admin</b><p style="margin:4px 0">${p.trust===true?'You made this person Trusted.':p.trust===false?'You blocked this person from being Trusted.':'Trusted is decided by vouches.'}</p><div class="acts" style="margin:8px 0 0">${p.trust===true?'':'<button data-trust="yes">Make Trusted</button>'}${p.trust===false?'':'<button data-trust="no">Never Trusted</button>'}${p.trust==null?'':'<button data-trust="auto">Let vouches decide</button>'}${ask('ban',p.username,'Block this person','Yes, block them and remove everything they posted')}</div></div>`:''}
 <h3>Ratings</h3>${list.length?list.map(r=>{const m=rooms.find(x=>x.id===r.room),s=spots.find(x=>x.id===m?.spot);return s?`<button class="row" data-room="${esc(m.id)}">${badge(stat({id:null,r:[r]}))}<span class="grow"><b>${esc(s.name)}</b><small>${esc([roomName(m),day(r.at),r.vouches?r.vouches+(r.vouches==1?' vouch':' vouches'):'',r.anon&&'anonymous, only you see it here'].filter(Boolean).join(' · '))}</small>${r.text?`<span class="q">${esc(r.text)}</span>`:''}</span></button>`:''}).join(''):'<p>No ratings yet.</p>'}`;
 }
+// PWD friendly only shows when someone says so. "Not seen" would read oddly for it.
+function got(t){
+  const names=v=>TICK.filter(([k])=>t.have[k]===v&&asks(k,t.type)&&(v||k!=='pwd')).map(([,n],i)=>i&&!/^PWD/.test(n)?n.toLowerCase():n).join(', '),yes=names(true),no=names(false);
+  return`<div class="got">${yes||no?(yes?`<p><b>Has:</b> ${yes}</p>`:'')+(no?`<p class="no"><b>Not seen:</b> ${no}</p>`:''):'<small>No one has said what’s here yet.</small>'}</div>`;
+}
 function roomBody(m,titled){
   const t=stat(m),mine=t.r.find(x=>x.mine),id=esc(m.id),others=[...revs,...pics].filter(p=>p.room===m.id);
   const fact=[KIND[t.kind],ACCESS[t.access]&&ACCESS[t.access]+(t.access==='paid'&&t.fee?' (₱'+t.fee+')':'')].filter(Boolean).join(' · ');
-  return`${titled?'':`<h3>${esc(roomName(m))}</h3>`}${labels(m).length?`<p class="labs">${labels(m).map(x=>`<span>${x}</span>`).join('')}</p>`:''}<p>${esc(fact)}</p>
+  return`${titled?'':`<h3>${sign(m.type)}${esc(roomName(m))}</h3>`}${labels(m).length?`<p class="labs">${labels(m).map(x=>`<span>${x}</span>`).join('')}</p>`:''}<p>${esc(fact)}</p>
 ${RATE.map(([k,n])=>t[k]==null?'':`<div class="bar"><span>${n}</span><i style="--w:${t[k]*20}%"></i><b>${num(t[k])}</b></div>`).join('')}
+${got(t)}
 <div class="acts"><button class="go" data-rate="${id}">${mine?'Edit my rating':'Rate this CR'}</button><button data-photo="${id}">Add a photo</button></div>
 ${strip(m)}
 <h3>${t.r.length} ${t.r.length===1?'rating':'ratings'}</h3>${t.r.some(r=>!r.mine)?'<small>Been here too? Vouch for ratings that are accurate.</small>':''}
-${t.r.map(r=>`<div class="rev"><div class="by">${who(r)}</div><small>${day(r.at)}</small>${r.text?`<p>${esc(r.text)}</p>`:''}<small>${esc([...RATE.filter(k=>Number.isFinite(r[k[0]])).map(k=>k[1]+' '+r[k[0]]),...TICK.filter(k=>r[k[0]]).map(k=>k[1])].join(' · '))}</small>${vouchBtn(r)}${r.mine||user?.admin?ask('rev',r.id,'Delete rating','Yes, delete this rating'):''}${r.mine?'':`<button class="flag" data-rep="review" data-id="${esc(r.id)}">${flag}Report rating</button>`}</div>`).join('')}
-<div class="acts">${m.mine||user?.admin?`<button data-edit="room" data-id="${id}">Edit CR details</button>`:''}${user?.admin&&inSpot(m.spot).length>1?`<button data-merge="room" data-id="${id}">Merge with another CR</button>`:''}${titled&&canDrop(m,others)?ask('room',m.id,'Delete this CR','Yes, delete this CR'):''}</div>`;
+${t.r.map(r=>`<div class="rev"><div class="by">${who(r)}</div><small>${day(r.at)}</small>${r.text?`<p>${esc(r.text)}</p>`:''}<small>${esc([...RATE.filter(k=>Number.isFinite(r[k[0]])).map(k=>k[1]+' '+r[k[0]])].join(' · '))}</small><div class="does">${vouchBtn(r)}<span class="end">${r.mine||user?.admin?'':`<button class="flag" data-rep="review" data-id="${esc(r.id)}">${flag}Report</button>`}${r.mine||user?.admin?ask('rev',r.id,'Delete','Yes, delete this rating'):''}</span></div></div>`).join('')}
+${titled?manage(roomTools(m)+(canDrop(m,others)?ask('room',m.id,'Delete this CR','Yes, delete this CR'):'')):''}`;
 }
 /* photos */
 const urls={},open1=new Set(),shut=new Set();
@@ -373,14 +543,14 @@ function photo(){
   return`<h2 class="t">${S.after?'Rating saved. Add a photo?':'Add a photo'}</h2><p>${S.after?'Photos help people know what to expect.':'Make sure this is the right CR:'}</p>
 <p class="card"><b>${esc(s.name)}</b><br>${esc(roomName(m))}</p>
 ${d>300?`<p><b>You seem to be ${far(d)}.</b> That’s fine if you took the photo earlier. Just check it’s this CR.</p>`:''}
-${p?`<img class="prev" src="${p.url}" alt="Your photo"><fieldset><legend>Post as</legend>${postAs(p.anon)}</fieldset>`:'<p>One clean shot of the toilet and bidet together. Flushed, empty stall, <b>no people</b>. Any faces get blurred.</p>'}
+${p?`<div class="ph mine"><i class="blur" style="background-image:url(${p.url})"></i><img src="${p.url}" alt="Your photo"></div><fieldset><legend>Post as</legend>${postAs(p.anon)}</fieldset>`:'<p>One clean shot of the toilet and bidet together. Flushed, empty stall, <b>no people</b>. Any faces get blurred.</p>'}
 <div class="stack">${p?'<button class="go" data-act="post">Post photo</button>':''}<label class="btn${p?'':' go'}"><input type="file" id="file" accept="image/*">${p?'Choose a different photo':'Add a photo'}</label><button class="quiet" data-act="skip">${S.after?'Skip':'Cancel'}</button></div>`;
 }
 const postAs=on=>`<div class="seg two"><label><input type="radio" name="anon" id="anon-0" value="0"${on?'':' checked'}>${esc(user?.username)}</label><label><input type="radio" name="anon" id="anon-1" value="1"${on?' checked':''}>Anonymous</label></div>`;
 const dropPic=()=>{if(S.pic)URL.revokeObjectURL(S.pic.url);S.pic=null};
 async function post(){
   if(busy||!S.pic)return;busy=true;const b=document.querySelector('[data-act=post]');b.disabled=true;b.textContent='Posting…';
-  try{await store.addPhoto(S.room,S.pic.anon,S.pic.blob);const id=S.room;await refresh();dropPic();open1.add(id);shut.delete(id);busy=false;openRoom(id);say('Photo posted. Thanks!')}
+  try{await store.addPhoto(S.room,S.pic.anon,S.pic.blob);const id=S.room;await refresh();dropPic();open1.add(id);shut.delete(id);busy=false;openRoom(id);note('Photo posted. Thanks!')}
   catch(e){oops('photo',e);busy=false;b.disabled=false;b.textContent='Post photo';say(why(e))}
 }
 /* finding the right place and CR */
@@ -408,7 +578,7 @@ ${v?`<div class="by" style="margin-top:8px">${who(v)}</div>${v.text?`<p>${esc(v.
 <div class="acts"><button class="go" data-keep="${esc(r.target)}">${r.hidden?'Put '+what+' back':'Keep '+what}</button>${ask(k,r.target,p?'Delete without looking':'Delete '+what,'Yes, delete it')}${(v||p)?.author&&!(v||p).mine&&(v||p).badge!=='admin'?ask('ban',(v||p).author,'Block this person','Yes, block them and remove everything they posted'):''}${m?`<button class="quiet" data-room="${esc(m.id)}">Go to this CR</button>`:s?`<button class="quiet" data-open="${esc(s.id)}">Go to this place</button>`:''}</div><small>${r.hidden?'Putting it back':'Keeping it'} closes the report.</small></div>`}).join(''):'<p>Nothing to check right now.</p>'}`;
 }
 async function openBans(done){
-  try{S.bans=await store.bans();go('bans',{bans:S.bans});if(done)say(done)}catch(e){oops('bans',e);say('That list couldn’t be loaded. Check your internet and try again.')}
+  try{S.bans=await store.bans();go('bans',{bans:S.bans});if(done)note(done)}catch(e){oops('bans',e);say('That list couldn’t be loaded. Check your internet and try again.')}
 }
 function bans(){return`<button data-act="back">Back to the list</button><h2 class="t">Blocked people</h2>${S.bans.length?S.bans.map(b=>`<div class="rev"><b>${esc(b.username)}</b><small>Blocked ${day(b.at)}</small><button data-unblock="${esc(b.username)}">Unblock</button></div>`).join('')+'<p><small>Unblocking lets them post again. It doesn’t bring back what was removed.</small></p>':'<p>You haven’t blocked anyone.</p>'}`}
 function edit(){
@@ -416,7 +586,11 @@ function edit(){
 <div class="acts" style="margin:0"><button class="go" id="esave">Save</button><button type="button" data-act="undo">Cancel</button></div></form>`;
 }
 const whereIn=(p,place,type)=>`<label class="f">Where is the CR? (optional)<input type="text" id="${p}place" maxlength="140" value="${esc(place)}" placeholder="3rd floor, beside the food court"></label>
-<fieldset><legend>Which CR did you use?</legend><div class="seg two">${Object.entries(TYPE).map(([v,n])=>`<label><input type="radio" name="${p}type" id="${p}type-${v||'none'}" value="${v}"${type===v?' checked':''}>${n}</label>`).join('')}</div><div class="ends"><span>Men’s and women’s are separate? Pick only the one you used. The other can be added as its own CR.</span></div></fieldset>`;
+<fieldset><legend>Which CR did you use?</legend><div class="seg signs">${Object.entries(TYPE).map(([v,n])=>`<label><input type="radio" name="${p}type" id="${p}type-${v||'none'}" value="${v}"${type===v?' checked':''}>${sign(v,38)}<span>${n}</span></label>`).join('')}</div><div class="ends"><span>Men’s and women’s are separate? Pick only the one you used. The other can be added as its own CR.</span></div></fieldset>`;
+const typeOf=d=>d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type;
+const gotIn=d=>`<fieldset id="gotbox"><legend>Tap everything it has (optional)</legend><div class="tick has">${TICK.map(([k,n])=>`<label${asks(k,typeOf(d))?'':' hidden'}><input type="checkbox" name="has" id="has-${k}" value="${k}"${d.got.includes(k)?' checked':''}>${n}</label>`).join('')}<label><input type="checkbox" name="has" id="has-none" value="none"${d.got.includes('none')?' checked':''}>None of these</label></div></fieldset>`;
+// Remembers "looked, but saw nothing" separately from "skipped it".
+const gotFrom=has=>{if(!has)return[];const a=TICK.map(k=>k[0]).filter(k=>has[k]);return a.length?a:['none']};
 const radios=(name,o,on)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${name}" id="${name}-${v||'none'}" value="${v}"${on===v?' checked':''}>${n}</label>`).join('');
 const layoutIn=(p,type,layout,urinals,known)=>`${known?'':`<fieldset><legend>Private or shared? (optional)</legend><div class="seg">${radios(p+'layout',{...LAYOUT,private:'Private'},layout)}</div><div class="ends"><span>Private is one person at a time. Shared has several cubicles.</span></div></fieldset>`}
 <fieldset id="ubox"${canUrinal(type,layout)?'':' hidden'}><legend>Are there urinals? (optional)</legend><div class="seg">${radios(p+'urinals',YESNO,urinals)}</div></fieldset>`;
@@ -442,7 +616,7 @@ const insideName=!chatApp?'':/Mess/.test(chatApp)||/MessengerForiOS|Orca/.test(U
 const asApp=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
 let offer=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;if(S.view==='install')draw()});
-addEventListener('appinstalled',()=>{offer=null;if(S.view==='install')draw();say('Libang is installed. Look for it with your other apps.')});
+addEventListener('appinstalled',()=>{offer=null;if(S.view==='install')draw();note('Libang is installed. Look for it with your other apps.')});
 const gi=d=>`<svg class="gi" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
 const G={share:gi('<path d="M12 15V3m0 0L8 7m4-4 4 4M7 11H5v10h14V11h-2"/>'),dots:gi('<path stroke-width="4" d="M5 12h.01M12 12h.01M19 12h.01"/>'),vdots:gi('<path stroke-width="4" d="M12 5v.01M12 12v.01M12 19v.01"/>'),lines:gi('<path d="M4 7h16M4 12h16M4 17h16"/>'),down:gi('<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>'),page:gi('<path d="M4 7h16M4 12h16M4 17h10"/>'),more:gi('<path d="m5 9 7 7 7-7"/>'),plus:gi('<path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM12 8v8m-4-4h8"/>')};
 const HOW={
@@ -498,7 +672,7 @@ ${d.newRoom?whereIn('',d.place,d.type):`<p class="card">${esc([roomName(m),...la
 ${d.newRoom||!m?.layout?layoutIn('',d.newRoom?d.type:m?.type,d.layout,d.urinals):canUrinal(m.type,m.layout)&&m.urinals==null?layoutIn('',m.type,m.layout,d.urinals,true):''}
 <fieldset><legend>What do you wash with?</legend><div class="seg two">${opt('kind',KIND)}</div><div class="ends"><span>A bidet hose hangs beside the toilet and you hold the sprayer. Built in means it sprays from the seat or bowl.</span></div></fieldset>
 ${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(d.kind)?' hidden':''}><legend>${n}</legend><div class="seg drops">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="${k}" id="${k}-${i}" value="${i}"${d[k]===i?' checked':''}>${DROP}<span>${i}</span></label>`).join('')}</div><div class="ends"><span>${lo}</span><span>${hi}</span></div></fieldset>`).join('')}
-<fieldset><legend>What else is there?</legend><div class="tick">${TICK.map(([k,n])=>`<label><input type="checkbox" id="${k}"${d[k]?' checked':''}>${n}</label>`).join('')}</div></fieldset>
+${gotIn(d)}
 <label class="f">Who can use it?<select id="access">${Object.entries(ACCESS).map(([v,n])=>`<option value="${v}"${d.access===v?' selected':''}>${n}</option>`).join('')}</select></label>
 <label class="f" id="feebox"${d.access==='paid'?'':' hidden'}>Fee in pesos<input type="number" id="fee" min="0" max="999" inputmode="numeric" value="${esc(d.fee)}"></label>
 <label class="f">Comment (optional)<textarea id="text" rows="3" maxlength="400">${esc(d.text)}</textarea></label>
@@ -530,8 +704,8 @@ function draw(){
   up.hidden=!has;if(has){Object.assign(up.dataset,old.dataset);up.setAttribute('aria-label',old.textContent);old.remove()}
   document.querySelectorAll('[data-load]').forEach(x=>eye.observe(x));spotName();
 }
-const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,...o,view:v};say('');draw();$('panel').scrollTop=0;enter()};
-function open(id){if(sheet==='peek')setSheet('half');const s=spots.find(x=>x.id===id);go('detail',{id,room:null});if(s)map.setView([s.lat,s.lng],Math.max(map.getZoom(),14))}
+const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,tools:false,...o,view:v};say('');draw();$('panel').scrollTop=0;enter()};
+function open(id){if(sheet==='peek')setSheet('half');const s=spots.find(x=>x.id===id);go('detail',{id,room:null});if(s)glide([s.lat,s.lng],Math.max(gliding?gliding[1]:map.getZoom(),14))}
 // A place with a single CR shows it on the place's own page.
 function openRoom(id){const m=rooms.find(x=>x.id===id);if(!m)return go('list',{id:null});open(m.spot);if(inSpot(m.spot).length>1)go('room',{room:id})}
 const undo=()=>S.room?openRoom(S.room):S.id?open(S.id):go('list',{id:null});
@@ -557,11 +731,11 @@ const add=()=>{if(gate({act:'add'})){best=picked=null;go('place',{id:null,room:n
   if(watch!=null)locate();else navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted'&&S.view==='place')locate()}).catch(()=>{})}};
 function rate(id){
   if(!gate({act:'rate',id}))return;const m=rooms.find(x=>x.id===id),r=revs.find(x=>x.room===id&&x.mine);
-  go('form',{id:m.spot,room:id,draft:{...blank,...r,fee:r?.fee??'',room:id,spot:m.spot}});
+  go('form',{id:m.spot,room:id,draft:{...blank,...r,got:gotFrom(r?.has),fee:r?.fee??'',room:id,spot:m.spot}});
 }
 const newroom=()=>{const id=S.id;if(gate({act:'newroom',id}))go('form',{room:null,draft:{...blank,spot:id,newRoom:true}})};
 const addPhoto=id=>{if(gate({act:'open',id})){getJudge().catch(()=>{});getFinder().catch(()=>{});go('photo',{id:rooms.find(m=>m.id===id).spot,room:id,after:false})}};
-const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,access:'free',fee:'',text:'',anon:false};
+const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,access:'free',fee:'',text:'',anon:false,got:[]};
 function why(e){
   const m=String(e?.message||e);
   if(/fetch|network|load failed|timed? ?out|abort/i.test(m))return'That didn’t save. Check your internet and try again.';
@@ -592,13 +766,15 @@ async function save(){
   const r={room:d.room,kind:d.kind,clean:d.clean,pressure:null,cond:null,fee:null,access:d.access,text:d.text.trim(),anon:!!d.anon};
   if(hosed(d.kind)){r.pressure=d.pressure;r.cond=d.cond}
   if(d.access==='paid'&&+d.fee>0)r.fee=+d.fee;
-  for(const[k]of TICK)r[k]=!!d[k];
+  const asked=TICK.map(k=>k[0]).filter(k=>asks(k,typeOf(d))),saw=asked.filter(k=>d.got.includes(k));
+  r.has=saw.length||d.got.includes('none')?Object.fromEntries(asked.map(k=>[k,saw.includes(k)])):null;
+  for(const k of['soap','tissue','lock','pwd'])r[k]=saw.includes(k);
   r.layout=d.layout||'';r.urinals=bool(d.urinals);
   try{
     const id=await store.saveRating(r,d.newRoom?{spot:d.spot,place:(d.place||'').trim(),type:d.type}:null,d.isNew?{id:d.spot,name:d.name.trim(),area:d.area??=await lookUp(d.lat,d.lng),lat:d.lat,lng:d.lng}:null);
     await refresh();
     S.draft=null;S.q='';$('q').value='';S.fil=[];busy=false;openRoom(id);splash();
-    map.invalidateSize();const s=spots.find(x=>x.id===S.id);if(s)map.setView([s.lat,s.lng],14);
+    map.invalidateSize();const s=spots.find(x=>x.id===S.id);if(s)glide([s.lat,s.lng],14);
     if(!pics.some(p=>p.room===id&&p.mine)){const back=S.id;go('photo',{id:back,room:id,after:true})}
   }catch(e){oops('save',e);busy=false;if(S.view!=='form')go('form');b=$('save');b.disabled=false;b.classList.remove('wait');b.textContent='Save rating';say(why(e)+' Your answers are still here.')}
 }
@@ -608,10 +784,10 @@ async function del(kind,id){
     // Remove the photo files first. Once the entry is gone, nobody has permission to.
     const gone=pics.filter(p=>kind==='pic'?p.id===id:kind==='room'?p.room===id:kind==='spot'?inSpot(id).some(m=>m.id===p.room):kind==='ban'?p.author===id:kind==='me'&&p.mine);
     if(gone.length)await store.removeFiles(gone.map(p=>p.path));
-    if(kind==='me'){await store.deleteAccount();user=null;await refresh();go('list',{id:null});say('Your account, ratings and photos are deleted.')}
+    if(kind==='me'){await store.deleteAccount();user=null;await refresh();go('list',{id:null});note('Your account, ratings and photos are deleted.')}
     else{
       const from=S.view;kind==='ban'?await store.block(id):await store.drop(kind,id);await refresh();
-      if(kind==='ban'){go(from==='reports'?'reports':'list',from==='reports'?{}:{id:null,room:null});say(id+' is blocked, and everything they posted is gone.')}else
+      if(kind==='ban'){go(from==='reports'?'reports':'list',from==='reports'?{}:{id:null,room:null});note(id+' is blocked, and everything they posted is gone.')}else
       if(from==='reports')go('reports');else if(kind==='spot')go('list',{id:null});else if(kind==='room')open(S.id);else go(from);
     }
     stop();
@@ -630,17 +806,17 @@ async function act(fn,done,fail){
 }
 const saveEdit=()=>{
   const e=S.ed;if(e.kind==='spot'&&!e.name.trim())return say('The place needs a name.');
-  act(()=>e.kind==='spot'?store.editSpot(e.id,e.name):store.editRoom(e.id,e.place,e.type,e.layout||'',canUrinal(e.type,e.layout)?bool(e.urinals):null),()=>{undo();say('Saved.')},'edit');
+  act(()=>e.kind==='spot'?store.editSpot(e.id,e.name):store.editRoom(e.id,e.place,e.type,e.layout||'',canUrinal(e.type,e.layout)?bool(e.urinals):null),()=>{undo();note('Saved.')},'edit');
 };
 const sendReport=()=>{
   const w=document.querySelector('[name=reason]:checked')?.value;if(!w)return say('Choose a reason.');
-  act(()=>store.report(S.rep.kind,S.rep.id,w),()=>{undo();say('Thanks. An admin will check it.')},'report');
+  act(()=>store.report(S.rep.kind,S.rep.id,w),()=>{undo();note('Thanks. An admin will check it.')},'report');
 };
 async function saveProfile(){
   const p=S.prof,n=p.username.trim();if(busy)return;
   if(!/^[A-Za-z0-9_]{3,20}$/.test(n)){say('Use 3 to 20 letters, numbers or underscores, with no spaces.');return}
   busy=true;const stop=working(),first=!user?.username;
-  try{await store.saveProfile(n,p.avatar);user=await store.me();setPref('me',JSON.stringify({username:user.username,avatar:user.avatar}));await refresh();stop();busy=false;first?resume():(go('list',{id:null}),say('Saved.'))}
+  try{await store.saveProfile(n,p.avatar);user=await store.me();setPref('me',JSON.stringify({username:user.username,avatar:user.avatar}));await refresh();stop();busy=false;first?resume():(go('list',{id:null}),note('Saved.'))}
   catch(e){stop();oops('profile',e);busy=false;say(why(e))}
 }
 /* backups: a plain zip with the data and every photo */
@@ -712,8 +888,8 @@ const nag=()=>{
 async function signInWith(p){
   try{await store.signIn(p)}catch(e){oops('sign in',e);say('Sign-in didn’t start. Check your internet and try again.')}
 }
-const debug=async()=>{const t=['Libang '+VERSION,'Account: '+(user?.username?'signed in'+(user.admin?' (admin)':''):user?'no username yet':'signed out'),'Places: '+spots.length+', CRs: '+rooms.length+', ratings: '+revs.length+', photos: '+pics.length,'Look: '+pref('theme','auto')+', photos: '+pref('photos','ask'),'GPS: '+(me?'on, accurate to '+Math.round(me.acc)+' m':'off'),'Screen: '+innerWidth+'x'+innerHeight,navigator.userAgent,'Errors: '+(errors.join(' | ')||'none')].join('\n');
-      try{await navigator.clipboard.writeText(t);say('Debug info copied. Paste it with what went wrong.')}catch{say(t)}};
+const debug=async()=>{const t=['Libang '+VERSION,'Account: '+(user?.username?'signed in'+(user.admin?' (admin)':''):user?'no username yet':'signed out'),'Places: '+spots.length+', CRs: '+rooms.length+', ratings: '+revs.length+', photos: '+pics.length,'Look: '+pref('theme','auto')+', photos: '+pref('photos','ask'),'GPS: '+(me?'on, accurate to '+Math.round(me.acc)+' m':'off'),'Animations: '+(still.matches?'turned off by this device':'on'),'Screen: '+innerWidth+'x'+innerHeight,navigator.userAgent,'Errors: '+(errors.join(' | ')||'none')].join('\n');
+      try{await navigator.clipboard.writeText(t);note('Debug info copied. Paste it with what went wrong.')}catch{say(t)}};
 // Only admins see the button. Anyone else can tap the version number five times if we need their details.
 let taps=0;
 document.addEventListener('click',e=>{taps=e.target.id==='ver'?taps+1:0;if(taps===5){taps=0;debug()}});
@@ -730,7 +906,7 @@ document.addEventListener('click',e=>{
     const y=$('panel').scrollTop;draw();$('panel').scrollTop=y;return;
   }
   if(D.os){S.os=D.os;return draw()}
-  if(D.move){const x=spots.find(x=>x.id===D.move);best=picked=null;go('place',{room:null,draft:null,mv:x.id});map.setView([x.lat,x.lng],18,{animate:false});return}
+  if(D.move){const x=spots.find(x=>x.id===D.move);best=picked=null;go('place',{room:null,draft:null,mv:x.id});glide([x.lat,x.lng],18);return}
   if(D.clear){peek.add(D.clear);const y=$('panel').scrollTop;draw();$('panel').scrollTop=y;return}
   if(D.unblock)return act(()=>store.unblock(D.unblock),()=>openBans('Unblocked. They can post again.'),'unblock');
   if(D.pick){const has=inSpot(D.pick).length;S.id=D.pick;return has?go('pick',{draft:null}):newroom()}
@@ -746,16 +922,17 @@ document.addEventListener('click',e=>{
   if(D.with)return signInWith(D.with);
   if(D.del)return del(D.del,D.id);
   if(D.sure){const y=$('panel').scrollTop;S.sure=D.sure;draw();$('panel').scrollTop=y;return}
+  if(b.id==='msgx')return hush();
   if(b.id==='me')return tooSoon(()=>user?setup():go('signin',{id:null}))?undefined:user?setup():go('signin',{id:null});
   if(D.name)return pickName(+D.name);
-  if(D.go){const m=MARKS[D.go];return map.setView([m[1],m[2]],16)}
+  if(D.go){const m=MARKS[D.go];return glide([m[1],m[2]],16)}
   if(b.id==='find')return locate();
   ({add,newroom,post,undo,backup,later:()=>{setPref('later',Date.now()+864e5);draw()},skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),differs:()=>{S.draft.differs=true;save()},
     bans:()=>openBans(),installhelp:()=>go('install',{os:null}),install:async()=>{const o=offer;offer=null;await o?.prompt();draw()},
-    copylink:async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);say('Link copied. Paste it in '+(isIOS?'Safari.':'Chrome.'))}catch{say(u)}},domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
+    copylink:async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);note('Link copied. Paste it in '+(isIOS?'Safari.':'Chrome.'))}catch{say(u)}},domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
     signout:async()=>{await store.signOut();user=null;await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug,
-back:()=>go('list',{id:null,room:null}),clear:()=>{$('q').value='';go('list',{q:'',fil:[]})},
+back:()=>go('list',{id:null,room:null}),tools:foldTools,clear:()=>{$('q').value='';setPref('who','any');go('list',{q:'',fil:[]})},
     cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
     here
   })[D.act]?.();
@@ -771,7 +948,8 @@ document.addEventListener('submit',e=>{e.preventDefault();({pform:saveProfile,ef
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='q'){S.q=t.value;$('body').innerHTML=list();drawPins();return}
-  if(t.id==='xy'){const m=t.value.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);if(m){onMap(+m[1],+m[2])?(say(''),map.setView([+m[1],+m[2]],18)):say('Those coordinates don’t look right.')}return}
+  if(t.id==='who'){setPref('who',t.value);$('body').innerHTML=list();chips();drawPins();$('who').focus();return}
+  if(t.id==='xy'){const m=t.value.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);if(m){onMap(+m[1],+m[2])?(say(''),glide([+m[1],+m[2]],18)):say('Those coordinates don’t look right.')}return}
   if(t.name?.startsWith('set-')){setPref(t.name.slice(4),t.value);theme();return}
   if(S.view==='edit'){if(t.id==='ename')S.ed.name=t.value;if(t.id==='eplace')S.ed.place=t.value;if(/^e(type|layout|urinals)$/.test(t.name)){S.ed[t.name.slice(1)]=t.value;$('ubox').hidden=!canUrinal(S.ed.type,S.ed.layout)}return}
   if(S.view==='photo'){if(t.name==='anon')S.pic.anon=t.value==='1';return}
@@ -784,8 +962,13 @@ document.addEventListener('input',e=>{
   }
   const d=S.draft;if(!d)return;
   if(t.name==='anon'){d.anon=t.value==='1';return}
+  if(t.name==='has'){
+    d.got=t.checked?t.value==='none'?['none']:[...d.got.filter(x=>x!=='none'),t.value]:d.got.filter(x=>x!==t.value);
+    document.querySelectorAll('[name=has]').forEach(x=>{x.checked=d.got.includes(x.value)});return;
+  }
   if(t.type==='radio')d[t.name]=['kind','type','layout','urinals'].includes(t.name)?t.value:+t.value;else d[t.id]=t.type==='checkbox'?t.checked:t.value;
   if((t.name==='type'||t.name==='layout')&&$('ubox'))$('ubox').hidden=!canUrinal(d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type,d.layout);
+  if(t.name==='type')for(const[k]of TICK)$('has-'+k).parentElement.hidden=!asks(k,d.type);
   if(t.name==='kind')for(const k of['pressure','cond'])document.querySelector(`[data-r=${k}]`).hidden=!hosed(d.kind);
   if(t.id==='access')$('feebox').hidden=t.value!=='paid';
 });
