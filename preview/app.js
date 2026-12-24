@@ -30,7 +30,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.15.2';
+const VERSION='0.15.3';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -911,7 +911,7 @@ function tooSoon(then){
   if(account0==='checking'){waiting=then;say('One moment, getting your account…')}else say('Your account couldn’t be reached. Check your internet and reload.');
   return true;
 }
-const foot=()=>`<div class="foot"><button data-act="sharesite">${G.share} Share Libang</button>${asApp()?'':'<button data-act="installhelp">Get the app</button>'}<button data-act="settings">Settings</button>${user?.admin?'<button data-act="debug">Copy debug info</button>':''}<small id="ver">Version ${VERSION}</small><a href="privacy.html">Privacy</a></div>`;
+const foot=()=>`<div class="foot"><button data-act="sharesite">${G.share} Share Libang</button>${asApp()?'':'<button data-act="installhelp">Get the app</button>'}<button data-act="settings">Settings</button>${user?.admin?'<button data-act="debug">Copy debug info</button>':''}<small id="ver">Version ${VERSION}</small><a href="privacy.html">Privacy</a><a href="credits.html">Credits</a></div>`;
 function draw(){
   const v=S.view;document.body.dataset.view=v;document.body.classList.toggle('placing',v==='place');document.body.classList.toggle('rating',!['list','detail','room','place'].includes(v));
   $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;meButton();$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';$('sos').hidden=v!=='list'||!spots.length;$('sosman').innerHTML=sign(who0()==='any'?'Men':who0(),24);
