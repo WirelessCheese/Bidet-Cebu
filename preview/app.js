@@ -30,7 +30,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.16.3';
+const VERSION='0.17.0';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -110,7 +110,9 @@ const newId=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.re
 const pref=(k,d)=>{try{return localStorage.getItem('bidet-'+k)||d}catch{return d}};
 const setPref=(k,v)=>{try{localStorage.setItem('bidet-'+k,v)}catch{}};
 function theme(){const t=pref('theme','auto');t==='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.setAttribute('data-theme',t)}
-const col=t=>t.score==null||t.kind==='none'?'#5f6f75':t.score>=4?'#00687a':t.score>=2.75?'#a35f00':'#c5301a';
+// Shown wherever there's no bidet, so nobody finds out too late. The score itself is about how clean it is.
+const dry=t=>t.kind==='none'?'<span class="tag dry">No bidet</span> ':'',washes=t=>t.kind==='none'?'':KIND[t.kind];
+const col=t=>t.score==null?'#5f6f75':t.score>=4?'#00687a':t.score>=2.75?'#a35f00':'#c5301a';
 const num=n=>n==null?'–':n.toFixed(1);
 const inside=(x,y,p)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[d,e]=p[j];if((b>y)!==(e>y)&&x<(d-a)*(y-b)/(e-b)+a)c=!c}return c};
 const area=(lat,lng)=>{const g=geo.find(g=>g[2].some(p=>inside(lng,lat,p)));return g?g[1]+', '+CITY[g[0]]:''};
@@ -294,7 +296,7 @@ function split(b){
 }
 function pin(s,t,big,dim,drop){
   const w=big?48:36,h=w*1.3,fall=drop&&landed.get(s.id)!==big;landed.set(s.id,big);
-  const m=L.marker([s.lat,s.lng],{interactive:!dim,opacity:dim?.55:1,title:s.name,alt:s.name,zIndexOffset:big?1000:0,icon:L.divIcon({className:'pin',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg${fall?' class="fall"':''} width="${w}" height="${h}" viewBox="0 0 40 52"><path d="M20 1C28 12 38 21 38 32a18 18 0 0 1-36 0C2 21 12 12 20 1z" fill="${col(t)}" stroke="#fff" stroke-width="2.5"/><path d="M9 31c0-5 3-10 6-13" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><text x="21" y="39">${t.kind==='none'?'×':num(t.score)}</text></svg>`})}).on('click',()=>open(s.id)).addTo(pins);m.spot=s.id;return m;
+  const m=L.marker([s.lat,s.lng],{interactive:!dim,opacity:dim?.55:1,title:s.name+(t.kind==='none'?', no bidet':''),alt:s.name+(t.kind==='none'?', no bidet':''),zIndexOffset:big?1000:0,icon:L.divIcon({className:'pin',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg${fall?' class="fall"':''} width="${w}" height="${h}" viewBox="0 0 40 52"><path d="M20 1C28 12 38 21 38 32a18 18 0 0 1-36 0C2 21 12 12 20 1z" fill="${col(t)}" stroke="#fff" stroke-width="2.5"/><path d="M9 31c0-5 3-10 6-13" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><text x="21" y="39">${num(t.score)}</text>${t.kind==='none'?'<g class="nodrop"><circle cx="33" cy="11" r="9.5"/><path d="M33 5c2.6 3.4 4.4 5.3 4.4 7.9a4.4 4.4 0 0 1-8.8 0C28.6 10.3 30.4 8.4 33 5z"/><path d="M27.5 5.5l11 11"/></g>':''}</svg>`})}).on('click',()=>open(s.id)).addTo(pins);m.spot=s.id;return m;
 }
 // Regroup while zooming too, not only at the end.
 let regrouped=0;
@@ -466,11 +468,11 @@ function list(){
   if(!ready)return'<p><small>Loading CRs…</small></p>';
   if(!spots.length)return`<div class="empty"><h2>No CRs marked yet</h2><p>Be the first. Pick a CR you know, drop a pin on it, then rate the water pressure and how clean it is.</p><button class="go" data-act="add">Mark the first one</button></div>`;
   if(!a.length)return`<div class="empty"><h2>Nothing matches</h2><p>Try a different search or turn off a filter.</p><button data-act="clear">Clear filters</button></div>`;
-  return a.map(s=>{const t=sum(s);return`<button class="row" data-open="${esc(s.id)}"><span class="sc" style="--c:${col(t)}">${t.kind==='none'?'×':num(t.score)}</span><span class="grow"><b>${esc(s.name)}</b><small>${esc([far(meters(s.lat,s.lng)),t.n>1?t.n+' CRs':KIND[t.kind],t.n===1&&who0()!=='any'&&(TYPE1[t.all[0].type]||'Type not sure'),openNow(s)===false&&'Closed now',areaOf(s)].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`}).join('');
+  return a.map(s=>{const t=sum(s);return`<button class="row" data-open="${esc(s.id)}"><span class="sc" style="--c:${col(t)}">${num(t.score)}</span><span class="grow"><b>${esc(s.name)}</b><small>${dry(t)}${esc([far(meters(s.lat,s.lng)),t.n>1?t.n+' CRs':washes(t),t.n===1&&who0()!=='any'&&(TYPE1[t.all[0].type]||'Type not sure'),openNow(s)===false&&'Closed now',areaOf(s)].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`}).join('');
 }
 const flag='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1h1.6v1H13l-2 3.5L13 9H4.6v6H3z"/></svg>';
-const badge=t=>`<span class="sc" style="--c:${col(t)}">${t.kind==='none'?'×':num(t.score)}</span>`;
-const roomRow=(m,act)=>{const t=stat(m);return`<button class="row" ${act}="${esc(m.id)}">${badge(t)}<span class="grow"><b>${sign(m.type,19)}${esc(roomName(m))}</b><small>${esc([...labels(m),KIND[t.kind],t.r.length+(t.r.length===1?' rating':' ratings')].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`};
+const badge=t=>`<span class="sc" style="--c:${col(t)}">${num(t.score)}</span>`;
+const roomRow=(m,act)=>{const t=stat(m);return`<button class="row" ${act}="${esc(m.id)}">${badge(t)}<span class="grow"><b>${sign(m.type,19)}${esc(roomName(m))}</b><small>${dry(t)}${esc([...labels(m),washes(t),t.r.length+(t.r.length===1?' rating':' ratings')].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`};
 // Looks up the area's name once, when a place outside Metro Cebu is added.
 async function lookUp(lat,lng){
   if(area(lat,lng))return'';
@@ -541,7 +543,7 @@ function detail(){
   const s=spots.find(x=>x.id===S.id);if(!s)return'<p>This place was removed.</p><button data-act="back">Back to the list</button>';
   const t=sum(s),rs=inSpot(s.id).sort((a,b)=>{const x=stat(a),y=stat(b);return fair(y.score,y.r.length)-fair(x.score,x.r.length)}),posts=[...rs,...rs.flatMap(m=>[...revs,...pics].filter(p=>p.room===m.id))];
   return`<button data-act="back">Back to the list</button>
-<div class="head">${badge(t)}<div><h2>${esc(s.name)}</h2><small>${esc([areaOf(s),far(meters(s.lat,s.lng))].filter(Boolean).join(' · '))}</small></div></div>
+<div class="head">${badge(t)}<div><h2>${esc(s.name)}</h2>${dry(t)}<small>${esc([areaOf(s),far(meters(s.lat,s.lng))].filter(Boolean).join(' · '))}</small></div></div>
 <div class="acts trio"><a href="https://www.google.com/maps/dir/?api=1&destination=${+s.lat},${+s.lng}" target="_blank" rel="noopener">Directions</a><button data-act="share">${G.share} Share</button>${hereBtn(s)}</div>${hoursLine(s)}
 ${rs.length===1?roomBody(rs[0]):rs.length?`<h3>${rs.length} CRs here</h3>${rs.map(m=>roomRow(m,'data-room')).join('')}`:'<p>No CRs listed here yet.</p>'}
 ${manage((rs.length===1?roomTools(rs[0]):'')+(s.mine||user?.admin?`<button data-edit="spot" data-id="${esc(s.id)}">Edit name</button><button data-move="${esc(s.id)}">Move pin</button>`:'')+(s.opens!=null&&ownHours(s)?`<button data-hours="${esc(s.id)}">Edit opening hours</button>`:'')+(user?.admin&&spots.length>1?'<button data-merge="spot">Merge with another place</button>':'')+(canDrop(s,posts)?ask('spot',s.id,'Delete this place','Yes, delete it with everything in it'):''),'<button data-act="newroom">Add another CR here</button>')}
@@ -550,7 +552,7 @@ ${s.mine||user?.admin?'':`<p class="wrong"><button class="flag" data-rep="spot" 
 function room(){
   const m=rooms.find(x=>x.id===S.room),s=m&&spots.find(x=>x.id===m.spot);
   if(!s)return'<p>This CR was removed.</p><button data-act="back">Back to the list</button>';
-  return`<button data-open="${esc(s.id)}">Back to ${esc(s.name)}</button><div class="head">${badge(stat(m))}<div><h2>${sign(m.type,26)}${esc(roomName(m))}</h2><small>${esc(s.name)}</small></div></div><div class="acts"><button data-act="share">${G.share} Share this CR</button>${hereBtn(s)}</div>${roomBody(m,true)}`;
+  return`<button data-open="${esc(s.id)}">Back to ${esc(s.name)}</button><div class="head">${badge(stat(m))}<div><h2>${sign(m.type,26)}${esc(roomName(m))}</h2>${dry(stat(m))}<small>${esc(s.name)}</small></div></div><div class="acts"><button data-act="share">${G.share} Share this CR</button>${hereBtn(s)}</div>${roomBody(m,true)}`;
 }
 const vouchBtn=r=>r.mine?(r.vouches?`<small class="vn">${r.vouches} ${r.vouches==1?'person vouches':'people vouch'} for this</small>`:''):`<button class="vouch" data-vouch="${esc(r.id)}" aria-pressed="${!!r.vouched}">${r.vouched?'Vouched':'Vouch'}${r.vouches?' · '+r.vouches:''}</button>`;
 async function vouch(id){
@@ -583,7 +585,7 @@ function person(){
 ${mine&&p.points!=null?rankCard(+p.points):''}
 ${(mine||user?.admin)&&!p.badge?`<div class="card"><b>${mine?'Your way':'Progress'} to Trusted</b>${step(p.people,5,'People')}${step(p.ratings,3,'Ratings')}${step(p.places,3,'Places')}<small>Counts vouches on named ratings, from people who joined at least a week ago and have rated a CR themselves.</small></div>`:''}
 ${user?.admin&&p.badge!=='admin'?`<div class="card" style="margin-top:12px"><b>Admin</b><p style="margin:4px 0">${p.trust===true?'You made this person Trusted.':p.trust===false?'You blocked this person from being Trusted.':'Trusted is decided by vouches.'}</p><div class="acts" style="margin:8px 0 0">${p.trust===true?'':'<button data-trust="yes">Make Trusted</button>'}${p.trust===false?'':'<button data-trust="no">Never Trusted</button>'}${p.trust==null?'':'<button data-trust="auto">Let vouches decide</button>'}${ask('ban',p.username,'Block this person','Yes, block them and remove everything they posted')}</div></div>`:''}
-<h3>Ratings</h3>${list.length?list.map(r=>{const m=rooms.find(x=>x.id===r.room),s=spots.find(x=>x.id===m?.spot);return s?`<button class="row" data-room="${esc(m.id)}">${badge(stat({id:null,r:[r]}))}<span class="grow"><b>${esc(s.name)}</b><small>${esc([roomName(m),day(r.at),r.vouches?r.vouches+(r.vouches==1?' vouch':' vouches'):'',r.anon&&'anonymous, only you see it here'].filter(Boolean).join(' · '))}</small>${r.text?`<span class="q">${esc(r.text)}</span>`:''}</span></button>`:''}).join(''):'<p>No ratings yet.</p>'}`;
+<h3>Ratings</h3>${list.length?list.map(r=>{const m=rooms.find(x=>x.id===r.room),s=spots.find(x=>x.id===m?.spot);return s?`<button class="row" data-room="${esc(m.id)}">${badge(stat({id:null,r:[r]}))}<span class="grow"><b>${esc(s.name)}</b><small>${dry(r)}${esc([roomName(m),day(r.at),r.vouches?r.vouches+(r.vouches==1?' vouch':' vouches'):'',r.anon&&'anonymous, only you see it here'].filter(Boolean).join(' · '))}</small>${r.text?`<span class="q">${esc(r.text)}</span>`:''}</span></button>`:''}).join(''):'<p>No ratings yet.</p>'}`;
 }
 // PWD friendly only shows when someone says so. "Not seen" would read oddly for it.
 function got(t){
@@ -1023,7 +1025,7 @@ function nowPick(){
   if(!o)return nowShow(`${dancer()}<h2>Nothing here yet!</h2><p>Nobody has added a CR${who0()==='any'?'':' for your filter'} yet.</p><div class="stack">${elsewhere}</div>`);
   const{s,m,t,d}=o,walk=Math.max(1,Math.round(d*1.3/80)),shut=openNow(s)===false,title=shut?'This one’s closed':d<150?'You can make it!':d<800?'Speed walk. Go!':d<3000?'Hold it. Get a ride?':'Uh oh. Hold it!';
   nowShow(`${dancer()}<h2>${title}</h2>
-<div class="card near">${badge(t)}<div><b>${esc(s.name)}</b><small>${sign(m.type,16)}${esc(roomName(m))}</small><small>${esc([far(d).replace(' away',''),d<3000&&'about '+walk+' min walk',ACCESS[t.access],shut?'Closed now':holiday(s)&&s.closes!==1440?'':openNow(s)&&'Open now'].filter(Boolean).join(' · '))}</small></div></div>
+<div class="card near">${badge(t)}<div><b>${esc(s.name)}</b><small>${sign(m.type,16)}${esc(roomName(m))}</small><small>${dry(t)}${esc([far(d).replace(' away',''),d<3000&&'about '+walk+' min walk',ACCESS[t.access],shut?'Closed now':holiday(s)&&s.closes!==1440?'':openNow(s)&&'Open now'].filter(Boolean).join(' · '))}</small></div></div>
 ${shut?`<p>It ${holiday(s)?'usually ':''}opens at ${hm(s.opens)}${holiday(s)?', but holiday hours may be different':''}.</p>`:holiday(s)&&s.opens!=null&&!(s.opens===0&&s.closes===1440)?'<p><b>It’s a holiday,</b> so it may close early.</p>':''}
 ${whyThis(o)}
 <div class="stack"><a class="btn${shut?'':' go'}" href="${G_MAPS}dir/?api=1&destination=${+s.lat},${+s.lng}${d<1500?'&travelmode=walking':''}" target="_blank" rel="noopener" data-went="${esc(s.id)}">${shut?'Go there anyway':'Take me there!'}</a>${d>1500?elsewhere:''}${hurry.length>1?`<button data-act="nownext">${turn+1<hurry.length?'Show another one':'Back to the first one'}</button>`:''}<button class="quiet" data-nowopen="${esc(s.id)}">See details</button></div>`);

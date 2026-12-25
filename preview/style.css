@@ -297,3 +297,7 @@ body.rating #sheet:has(#up:not([hidden])) #panel{margin-top:60px;padding-top:4px
 input[type=time]{-webkit-appearance:none;appearance:none;display:block;text-align:left}
 .unsure{text-align:center;margin:16px 0 6px}.unsure a{color:var(--main);font-weight:700}.hours .quiet{font-size:15px;text-decoration:underline}
 .ph.mine>span{display:none}.ph.mine.soon img{filter:blur(16px)}.ph.mine.soon>span{position:absolute;inset:auto 0 50%;margin:auto;width:max-content;max-width:90%;display:block;padding:8px 18px;border-radius:20px;background:#0009;color:#fff;font-weight:700}
+
+/* no bidet */
+.tag.dry{display:inline-block;background:light-dark(#3d4b51,#c9d5d9);color:light-dark(#fff,#1b272c);margin-right:3px;white-space:nowrap}
+.pin svg{overflow:visible}.nodrop circle{fill:#26343a;stroke:#fff;stroke-width:2}.nodrop path{fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.nodrop path:first-of-type{fill:#fff;fill-opacity:.35}
