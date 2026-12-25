@@ -32,7 +32,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.18.0';
+const VERSION='0.18.1';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -450,8 +450,11 @@ function shown(){
   const q=S.q.trim().toLowerCase(),f=S.fil;
   // One CR has to match every filter, not a mix of different CRs.
   const ok=t=>(!f.includes('bidet')||hosed(t.kind))&&(!f.includes('strong')||t.pressure>=4)&&(!f.includes('clean')||t.clean>=4)&&(!f.includes('free')||t.access==='free')&&(!f.includes('private')||t.layout==='private')&&(!f.includes('photo')||t.pics)&&(!f.includes('pwd')||t.type==='PWD'||t.have.pwd);
-  return spots.map(s=>[s,sum(s)]).filter(([s,t])=>t.fits&&(!f.includes('open')||openNow(s))&&(!q||(s.name+' '+areaOf(s)).toLowerCase().includes(q))&&(!f.length||t.all.some(ok)))
-    .sort(([a,x],[b,y])=>S.near&&me?meters(a.lat,a.lng)-meters(b.lat,b.lng):y.fair-x.fair||(x.kind==='none')-(y.kind==='none')).map(x=>x[0]);
+  const all=spots.map(s=>[s,sum(s)]);
+  // When the scores shown are the same, places with a bidet go first, even if the other one has more ratings.
+  for(const[,t]of all)if(t.kind==='none'){const same=all.filter(([,o])=>o.kind!=='none'&&num(o.score)===num(t.score)).map(([,o])=>o.fair);if(same.length)t.fair=Math.min(t.fair,Math.min(...same)-.0001)}
+  return all.filter(([s,t])=>t.fits&&(!f.includes('open')||openNow(s))&&(!q||(s.name+' '+areaOf(s)).toLowerCase().includes(q))&&(!f.length||t.all.some(ok)))
+    .sort(([a,x],[b,y])=>S.near&&me?meters(a.lat,a.lng)-meters(b.lat,b.lng):y.fair-x.fair).map(x=>x[0]);
 }
 const chips=()=>{const w=who0();$('chips').innerHTML=`<select id="who" aria-label="Which CRs to show"${w==='any'?'':' class="on"'}>${Object.entries(WHO).map(([v,n])=>`<option value="${v}"${v===w?' selected':''}>${n}</option>`).join('')}</select><button data-act="nearest" aria-pressed="${S.near}">Nearest</button>`+FIL.map(([k,n])=>`<button data-fil="${k}" aria-pressed="${S.fil.includes(k)}">${n}</button>`).join('');ends()};
 /* arrows and mouse wheel for the filters, since a mouse can't swipe */
