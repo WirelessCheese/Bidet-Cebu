@@ -33,7 +33,7 @@ const store = (() => {
       const id = (await sb.auth.getSession()).data.session?.user.id ?? 'guest', key = 'bidet-data';
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
-      if (saved?.who !== id || saved.app !== 11) saved = null;
+      if (saved?.who !== id || saved.app !== 12) saved = null;
       let version;
       try { version = await call('data_version'); } catch (e) { if (loaded === null && saved) return { ...saved.data, offline: true }; throw e; }
       if (loaded === id + version) return null;
@@ -42,7 +42,7 @@ const store = (() => {
       const [spots, rooms, reviews, photos, reports] = await Promise.all([all('list_spots'), all('list_rooms'), all('list_reviews'), all('list_photos'), user?.admin ? all('list_reports') : []]);
       const data = { spots, rooms, reviews, photos, reports };
       loaded = id + version;
-      try { user?.admin ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify({ app: 11, who: id, version, at: Date.now(), data })); } catch {}
+      try { user?.admin ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify({ app: 12, who: id, version, at: Date.now(), data })); } catch {}
       return data;
     },
     vouch: (target, on) => call('vouch', { target, is_on: on }),

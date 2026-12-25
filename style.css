@@ -301,3 +301,8 @@ input[type=time]{-webkit-appearance:none;appearance:none;display:block;text-alig
 /* no bidet */
 .tag.dry{display:inline-block;background:light-dark(#3d4b51,#c9d5d9);color:light-dark(#fff,#1b272c);margin-right:3px;white-space:nowrap}
 .pin svg{overflow:visible}.nodrop circle{fill:#26343a;stroke:#fff;stroke-width:2}.nodrop path{fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.nodrop path:first-of-type{fill:#fff;fill-opacity:.35}
+
+/* brighter scores with dark numbers */
+.sc,.pin text{color:#0d2a33}.pin text{fill:#0d2a33}
+.tag.jam{display:inline-block;background:#ff7a66;color:#3a0d05;margin-right:3px;white-space:nowrap}
+.quick{display:flex;flex-wrap:wrap;gap:4px 18px}

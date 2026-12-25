@@ -4,7 +4,9 @@ const CITY=['Cebu City','Mandaue','Lapu-Lapu','Talisay'];
 const MARKS=[['IT Park',10.3304,123.9067],['Ayala Center',10.3178,123.905],['SM City',10.3111,123.9181],['SM Seaside',10.2813,123.8795],['Fuente Osmeña',10.3098,123.8935],['Carbon Market',10.2921,123.899],['USC Talamban',10.3528,123.913],['USC Downtown',10.2997,123.899],['Capitol',10.3169,123.8908]];
 const KIND={spray:'Bidet hose',built:'Built into toilet',tabo:'Tabo only',none:'No bidet'};
 const ACCESS={free:'Free for anyone',customer:'Customers only',paid:'Pay to use'};
-const RATE=[['pressure','Water pressure','Trickle','Power wash'],['clean','Cleanliness','Avoid','Spotless'],['cond','Bidet condition','Broken or leaking','Like new']];
+// Three quick choices, which people can skip. They count toward the score like the ones below.
+const QUICK=[['flush','Does it flush?','Flush',{5:'Good',3:'Weak',1:'Broken'}],['sink','Sink water?','Sink water',{5:'Good',3:'Weak',1:'None'}]];
+const RATE=[['pressure','Bidet pressure','Trickle','Power wash'],['clean','Cleanliness','Avoid','Spotless'],['cond','Bidet condition','Broken or leaking','Like new']];
 const TICK=[['tissue','Tissue'],['soap','Soap'],['sanitizer','Hand sanitizer'],['napkin','Sanitary napkins'],['lock','Door locks'],['pwd','PWD friendly']];
 // Only asked where it makes sense.
 const asks=(k,type)=>k==='napkin'?['Women','All-gender','PWD'].includes(type):k==='pwd'?type!=='PWD':true;
@@ -30,7 +32,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.17.0';
+const VERSION='0.18.1';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -65,8 +67,8 @@ const have=r=>Object.fromEntries(TICK.map(([k])=>{const v=r.map(x=>x.has?.[k]).f
 function stat(m){
   const r=m.r||revs.filter(x=>x.room===m.id).sort((a,b)=>b.at-a.at),last=r[0]||{};
   const f=k=>avg(r.map(x=>x[k]).filter(Number.isFinite));
-  return {r,type:m.type,have:have(r),layout:m.layout,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),pics:pics.filter(p=>p.room===m.id).length,
-    score:avg(r.map(x=>avg(RATE.map(k=>x[k[0]]).filter(Number.isFinite))).filter(Number.isFinite))};
+  return {r,type:m.type,have:have(r),layout:m.layout,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),flush:f('flush'),sink:f('sink'),jammed:r.find(x=>x.flush)?.flush===1,pics:pics.filter(p=>p.room===m.id).length,
+    score:avg(r.map(x=>avg([...RATE,...QUICK].map(k=>x[k[0]]).filter(Number.isFinite))).filter(Number.isFinite))};
 }
 // Which CRs count for the choice in the first filter. Unisex ones are open to everyone, and unclear ones stay in.
 const who0=()=>{const w=pref('who','any');return WHO[w]?w:'any'};
@@ -78,7 +80,7 @@ const fair=(score,n)=>score==null?-1:(score*n+3.5*3)/(n+3);
 function sum(s){
   const every=inSpot(s.id).map(stat),fit=every.filter(t=>suits(t.type)),all=fit.length?fit:every,kinds=Object.keys(KIND).filter(k=>all.some(t=>t.kind===k));
   const score=avg(all.map(t=>t.score).filter(x=>x!=null)),votes=all.reduce((n,t)=>n+t.r.length,0);
-  return {all,fair:fair(score,votes),fits:!every.length||!!fit.length,n:all.length,kinds,kind:kinds[0],pics:all.reduce((n,t)=>n+t.pics,0),score};
+  return {all,fair:fair(score,votes),fits:!every.length||!!fit.length,jammed:all.length>0&&all.every(t=>t.jammed),n:all.length,kinds,kind:kinds[0],pics:all.reduce((n,t)=>n+t.pics,0),score};
 }
 const roomName=m=>[m.place,m.type&&(m.type==='All-gender'?'Unisex CR':m.type+'’s CR').replace('PWD’s','PWD')].filter(Boolean).join(' · ')||'CR';
 /* opening hours, in minutes after midnight */
@@ -111,8 +113,8 @@ const pref=(k,d)=>{try{return localStorage.getItem('bidet-'+k)||d}catch{return d
 const setPref=(k,v)=>{try{localStorage.setItem('bidet-'+k,v)}catch{}};
 function theme(){const t=pref('theme','auto');t==='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.setAttribute('data-theme',t)}
 // Shown wherever there's no bidet, so nobody finds out too late. The score itself is about how clean it is.
-const dry=t=>t.kind==='none'?'<span class="tag dry">No bidet</span> ':'',washes=t=>t.kind==='none'?'':KIND[t.kind];
-const col=t=>t.score==null?'#5f6f75':t.score>=4?'#00687a':t.score>=2.75?'#a35f00':'#c5301a';
+const dry=t=>(t.jammed||t.flush===1&&t.r===undefined?'<span class="tag jam">Flush broken</span> ':'')+(t.kind==='none'?'<span class="tag dry">No bidet</span> ':''),washes=t=>t.kind==='none'?'':KIND[t.kind];
+const col=t=>t.score==null?'#b7c5ca':t.score>=4?'#35c5dc':t.score>=2.75?'#ffb52e':'#ff7a66';
 const num=n=>n==null?'–':n.toFixed(1);
 const inside=(x,y,p)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[d,e]=p[j];if((b>y)!==(e>y)&&x<(d-a)*(y-b)/(e-b)+a)c=!c}return c};
 const area=(lat,lng)=>{const g=geo.find(g=>g[2].some(p=>inside(lng,lat,p)));return g?g[1]+', '+CITY[g[0]]:''};
@@ -448,7 +450,10 @@ function shown(){
   const q=S.q.trim().toLowerCase(),f=S.fil;
   // One CR has to match every filter, not a mix of different CRs.
   const ok=t=>(!f.includes('bidet')||hosed(t.kind))&&(!f.includes('strong')||t.pressure>=4)&&(!f.includes('clean')||t.clean>=4)&&(!f.includes('free')||t.access==='free')&&(!f.includes('private')||t.layout==='private')&&(!f.includes('photo')||t.pics)&&(!f.includes('pwd')||t.type==='PWD'||t.have.pwd);
-  return spots.map(s=>[s,sum(s)]).filter(([s,t])=>t.fits&&(!f.includes('open')||openNow(s))&&(!q||(s.name+' '+areaOf(s)).toLowerCase().includes(q))&&(!f.length||t.all.some(ok)))
+  const all=spots.map(s=>[s,sum(s)]);
+  // When the scores shown are the same, places with a bidet go first, even if the other one has more ratings.
+  for(const[,t]of all)if(t.kind==='none'){const same=all.filter(([,o])=>o.kind!=='none'&&num(o.score)===num(t.score)).map(([,o])=>o.fair);if(same.length)t.fair=Math.min(t.fair,Math.min(...same)-.0001)}
+  return all.filter(([s,t])=>t.fits&&(!f.includes('open')||openNow(s))&&(!q||(s.name+' '+areaOf(s)).toLowerCase().includes(q))&&(!f.length||t.all.some(ok)))
     .sort(([a,x],[b,y])=>S.near&&me?meters(a.lat,a.lng)-meters(b.lat,b.lng):y.fair-x.fair).map(x=>x[0]);
 }
 const chips=()=>{const w=who0();$('chips').innerHTML=`<select id="who" aria-label="Which CRs to show"${w==='any'?'':' class="on"'}>${Object.entries(WHO).map(([v,n])=>`<option value="${v}"${v===w?' selected':''}>${n}</option>`).join('')}</select><button data-act="nearest" aria-pressed="${S.near}">Nearest</button>`+FIL.map(([k,n])=>`<button data-fil="${k}" aria-pressed="${S.fil.includes(k)}">${n}</button>`).join('');ends()};
@@ -599,17 +604,19 @@ function stillGood(m,t){
   return`<div class="still">${n?`<b class="isshut">${n===1?'1 person says':n+' people say'} this has changed</b>`:''}<small>Last checked ${ago(m.checked)}</small>${ask1?`<div><span>Is this still true?</span><button data-chk="1" data-id="${esc(m.id)}" aria-pressed="${m.my_check===true}">Yes</button><button data-chk="0" data-id="${esc(m.id)}" aria-pressed="${m.my_check===false}">Not anymore</button></div>`:''}</div>`;
 }
 const checkRoom=(id,good)=>{if(gate({act:'open',id}))act(()=>store.checkRoom(id,good),()=>{fresh();note(good?'Thanks for checking!':'Thanks. If you know what changed, rate this CR to update it.')},'check')};
+const quickOf=n=>n>=4?5:n>=2?3:1;
 function roomBody(m,titled){
   const t=stat(m),mine=t.r.find(x=>x.mine),id=esc(m.id),others=[...revs,...pics].filter(p=>p.room===m.id);
   const fact=[KIND[t.kind],ACCESS[t.access]&&ACCESS[t.access]+(t.access==='paid'&&t.fee?' (₱'+t.fee+')':'')].filter(Boolean).join(' · ');
   return`${titled?'':`<h3>${sign(m.type)}${esc(roomName(m))}</h3>`}${labels(m).length?`<p class="labs">${labels(m).map(x=>`<span>${x}</span>`).join('')}</p>`:''}<p>${esc(fact)}</p>
 ${RATE.map(([k,n])=>t[k]==null?'':`<div class="bar"><span>${n}</span><i style="--w:${t[k]*20}%"></i><b>${num(t[k])}</b></div>`).join('')}
+${QUICK.some(([k])=>t[k]!=null)?`<p class="quick">${QUICK.filter(([k])=>t[k]!=null).map(([k,,n,o])=>`<span>${n}: <b${t[k]<2?' class="isshut"':''}>${o[quickOf(t[k])].toLowerCase()}</b></span>`).join('')}</p>`:''}
 ${got(t)}
 ${stillGood(m,t)}
 <div class="acts"><button class="go" data-rate="${id}">${mine?'Edit my rating':'Rate this CR'}</button><button data-photo="${id}">Add a photo</button></div>
 ${strip(m)}
 <h3>${t.r.length} ${t.r.length===1?'rating':'ratings'}</h3>${t.r.some(r=>!r.mine)?'<small>Been here too? Vouch for ratings that are accurate.</small>':''}
-${t.r.map(r=>`<div class="rev"><div class="by">${who(r)}</div><small>${esc([rankOf(r),day(r.at)].filter(Boolean).join(' · '))}</small>${r.text?`<p>${esc(r.text)}</p>`:''}<small>${esc([...RATE.filter(k=>Number.isFinite(r[k[0]])).map(k=>k[1]+' '+r[k[0]])].join(' · '))}</small><div class="does">${vouchBtn(r)}<span class="end">${r.mine||user?.admin?'':`<button class="flag" data-rep="review" data-id="${esc(r.id)}">${flag}Report</button>`}${r.mine||user?.admin?ask('rev',r.id,'Delete','Yes, delete this rating'):''}</span></div></div>`).join('')}
+${t.r.map(r=>`<div class="rev"><div class="by">${who(r)}</div><small>${esc([rankOf(r),day(r.at)].filter(Boolean).join(' · '))}</small>${r.text?`<p>${esc(r.text)}</p>`:''}<small>${esc([...RATE.filter(k=>Number.isFinite(r[k[0]])).map(k=>k[1]+' '+r[k[0]]),...QUICK.filter(k=>r[k[0]]).map(k=>k[2]+' '+k[3][r[k[0]]].toLowerCase())].join(' · '))}</small><div class="does">${vouchBtn(r)}<span class="end">${r.mine||user?.admin?'':`<button class="flag" data-rep="review" data-id="${esc(r.id)}">${flag}Report</button>`}${r.mine||user?.admin?ask('rev',r.id,'Delete','Yes, delete this rating'):''}</span></div></div>`).join('')}
 ${titled?manage(roomTools(m)+(canDrop(m,others)?ask('room',m.id,'Delete this CR','Yes, delete this CR'):'')):''}`;
 }
 /* photos */
@@ -916,6 +923,7 @@ ${d.newRoom?whereIn('',d.place,d.type):`<p class="card">${esc([roomName(m),...la
 ${d.newRoom||!m?.layout?layoutIn('',d.newRoom?d.type:m?.type,d.layout,d.urinals):canUrinal(m.type,m.layout)&&m.urinals==null?layoutIn('',m.type,m.layout,d.urinals,true):''}
 <fieldset><legend>What do you wash with?</legend><div class="seg two">${opt('kind',KIND)}</div><div class="ends"><span>A bidet hose hangs beside the toilet and you hold the sprayer. Built in means it sprays from the seat or bowl.</span></div></fieldset>
 ${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(d.kind)?' hidden':''}><legend>${n}</legend><div class="seg drops">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="${k}" id="${k}-${i}" value="${i}"${d[k]===i?' checked':''}>${DROP}<span>${i}</span></label>`).join('')}</div><div class="ends"><span>${lo}</span><span>${hi}</span></div></fieldset>`).join('')}
+${QUICK.map(([k,q,,o])=>`<fieldset><legend>${q} (optional)</legend><div class="seg quickseg">${[5,3,1].map(v=>`<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${d[k]===v?' checked':''}>${o[v]}</label>`).join('')}</div></fieldset>`).join('')}
 ${gotIn(d)}
 <label class="f">Who can use it?<select id="access">${Object.entries(ACCESS).map(([v,n])=>`<option value="${v}"${d.access===v?' selected':''}>${n}</option>`).join('')}</select></label>
 <label class="f" id="feebox"${d.access==='paid'?'':' hidden'}>Fee in pesos<input type="number" id="fee" min="0" max="999" inputmode="numeric" value="${esc(d.fee)}"></label>
@@ -991,7 +999,7 @@ const G_MAPS='https://www.google.com/maps/';
 // One CR per place, nearest first, and closed ones last. Ones you may not get into, or that people rate badly, count as farther away.
 function options(at){
   return spots.map(s=>{
-    const d=L.latLng(at).distanceTo([s.lat,s.lng]),fit=inSpot(s.id).filter(m=>suits(m.type)).map(m=>{const t=stat(m);return{s,m,t,d,cost:(d+150)*(t.access==='customer'?1.5:t.access==='paid'?1.2:1)*(t.score!=null&&t.score<2.5?2.5:1)}});
+    const d=L.latLng(at).distanceTo([s.lat,s.lng]),fit=inSpot(s.id).filter(m=>suits(m.type)).map(m=>{const t=stat(m);return{s,m,t,d,cost:(d+150)*(t.access==='customer'?1.5:t.access==='paid'?1.2:1)*(t.jammed||t.score!=null&&t.score<2.5?2.5:1)}});
     return fit.sort((a,b)=>a.cost-b.cost||(b.t.score??0)-(a.t.score??0))[0];
   }).filter(Boolean).sort((a,b)=>(openNow(a.s)===false)-(openNow(b.s)===false)||a.cost-b.cost);
 }
@@ -1075,7 +1083,7 @@ function rate(id){
 }
 const newroom=()=>{const id=S.id;if(gate({act:'newroom',id}))go('form',{room:null,draft:{...blank,spot:id,newRoom:true}}),quietCheck(id)};
 const addPhoto=id=>{if(gate({act:'open',id})){getJudge().catch(()=>{});getFinder().catch(()=>{});allowed().then(ok=>ok&&askWhere()).catch(()=>{});go('photo',{id:rooms.find(m=>m.id===id).spot,room:id,after:false})}};
-const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,access:'free',fee:'',text:'',anon:false,got:[]};
+const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,flush:null,sink:null,access:'free',fee:'',text:'',anon:false,got:[]};
 function why(e){
   const m=String(e?.message||e);
   if(/fetch|network|load failed|timed? ?out|abort/i.test(m))return'That didn’t save. Check your internet and try again.';
@@ -1105,7 +1113,7 @@ async function save(){
   // Keep the same ids if a save has to be tried again.
   if(d.isNew)d.spot=d.newSpot??=newId();
   if(d.newRoom)d.room??=newId();
-  const r={room:d.room,kind:d.kind,clean:d.clean,pressure:null,cond:null,fee:null,access:d.access,text:d.text.trim(),anon:!!d.anon};
+  const r={room:d.room,kind:d.kind,clean:d.clean,pressure:null,cond:null,flush:d.flush||null,sink:d.sink||null,fee:null,access:d.access,text:d.text.trim(),anon:!!d.anon};
   if(hosed(d.kind)){r.pressure=d.pressure;r.cond=d.cond}
   if(d.access==='paid'&&+d.fee>0)r.fee=+d.fee;
   const asked=TICK.map(k=>k[0]).filter(k=>asks(k,typeOf(d))),saw=asked.filter(k=>d.got.includes(k));
@@ -1295,6 +1303,10 @@ back:()=>go('list',{id:null,room:null}),tools:foldTools,share,sharesite:shareSit
   })[D.act]?.();
 });
 document.addEventListener('click',e=>{const x=e.target.closest('[data-went]');if(x)write1('went',[{spot:x.dataset.went,t:Date.now()}]);if(e.target.closest('#cheer'))$('cheer').hidden=true});
+// Tapping a chosen quick answer again takes it back.
+let picked1=null;
+document.addEventListener('pointerdown',e=>{picked1=e.target.closest('.quickseg label')?.querySelector('input:checked')||null});
+document.addEventListener('click',e=>{const i=e.target;if(i===picked1&&i.checked&&S.draft){i.checked=false;S.draft[i.name]=null}if(i.matches?.('.quickseg input'))picked1=null});
 // Tap a photo to see it full screen.
 document.addEventListener('click',e=>{
   const i=e.target.closest('.ph img'),d=$('big');
