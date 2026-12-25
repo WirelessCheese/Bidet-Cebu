@@ -1,5 +1,4 @@
-// Leave both empty to test on one device: ratings are then saved in that browser only.
-// Fill both in to share ratings between everyone (SETUP.md, part 2).
+// The address and public key of the Supabase project that stores the ratings.
 // Use the "publishable" key here. Never put the "secret" key in this file.
 const CONFIG = {
   supabaseUrl: "https://stimhvchzrkxidpwyjvz.supabase.co",

@@ -40,8 +40,6 @@ const store = (() => {
       // An admin's data includes who wrote anonymous ratings, so it's never kept on the device.
       if (saved?.version === version && !user?.admin && Date.now() - saved.at < 864e5) { loaded = id + version; return saved.data; }
       const [spots, rooms, reviews, photos, reports] = await Promise.all([all('list_spots'), all('list_rooms'), all('list_reviews'), all('list_photos'), user?.admin ? all('list_reports') : []]);
-      // Until upgrade-0.11.sql has been run, only the four old ticks exist.
-      for (const x of reviews) if (x.has === undefined) x.has = x.soap || x.tissue || x.lock || x.pwd ? { soap: x.soap, tissue: x.tissue, lock: x.lock, pwd: x.pwd } : null;
       const data = { spots, rooms, reviews, photos, reports };
       loaded = id + version;
       try { user?.admin ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify({ app: 11, who: id, version, at: Date.now(), data })); } catch {}
