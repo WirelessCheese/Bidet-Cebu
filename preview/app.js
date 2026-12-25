@@ -32,7 +32,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.19.0';
+const VERSION='0.19.1';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -605,8 +605,8 @@ function person(){
   return`<button data-act="undo">Back</button><div class="head" style="margin-top:12px">${face(p.avatar,p.username,64)}<div><h2>${esc(p.username)}</h2>${tag(p.badge)}${rankName(p.points)||(mine&&p.points!=null)?`<div class="rk"><b>${rankName(p.points)||'No rank yet'}</b><button data-act="ranks" aria-label="How ranks work">?</button>${mine&&manyRaters()?'<button class="toplink" data-act="topmonth">Top raters</button>':''}</div>`:''}<small style="display:block">Joined ${new Date(p.joined).toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</small></div></div>
 <p>${named} ${named===1?'rating':'ratings'} · ${p.vouches} ${p.vouches==1?'vouch':'vouches'}</p>
 ${mine&&p.points!=null?rankCard(+p.points):''}
-${(mine||user?.admin)&&!p.badge?`<div class="card"><b>${mine?'Your way':'Progress'} to Trusted</b>${step(p.people,5,'People')}${step(p.ratings,3,'Ratings')}${step(p.places,3,'Places')}<small>Counts vouches on named ratings, from people who joined at least a week ago and have rated a CR themselves.</small></div>`:''}
-${user?.admin&&p.badge!=='admin'?`<div class="card" style="margin-top:12px"><b>Admin</b><p style="margin:4px 0">${p.trust===true?'You made this person Trusted.':p.trust===false?'You blocked this person from being Trusted.':'Trusted is decided by vouches.'}</p><div class="acts" style="margin:8px 0 0">${p.trust===true?'':'<button data-trust="yes">Make Trusted</button>'}${p.trust===false?'':'<button data-trust="no">Never Trusted</button>'}${p.trust==null?'':'<button data-trust="auto">Let vouches decide</button>'}${ask('ban',p.username,'Block this person','Yes, block them and remove everything they posted')}</div></div>`:''}
+${(mine||user?.admin&&p.trust!==false)&&!p.badge?`<div class="card"><b>${mine?'Your way':'Progress'} to Trusted</b>${step(p.people,5,'People')}${step(p.ratings,3,'Ratings')}${step(p.places,3,'Places')}<small>Counts vouches on named ratings, from people who joined at least a week ago and have rated a CR themselves.</small></div>`:''}
+${user?.admin&&p.badge!=='admin'?`<div class="card" style="margin-top:12px"><b>Trusted badge</b><div class="when">${[['auto',null,'By vouches'],['yes',true,'Always'],['no',false,'Never']].map(([v,t,n])=>`<button data-trust="${v}" aria-pressed="${(p.trust??null)===t}">${n}</button>`).join('')}</div><small>${p.trust===true?'They have it because you gave it to them.':p.trust===false?'They can’t get it, even with enough vouches.':p.badge?'They earned it from vouches.':'They get it once enough people vouch for them.'}</small></div><div class="acts" style="margin:12px 0 0">${ask('ban',p.username,'Block this person','Yes, block them and remove everything they posted')}</div>`:''}
 <h3>Ratings</h3>${list.length?list.map(r=>{const m=rooms.find(x=>x.id===r.room),s=spots.find(x=>x.id===m?.spot);return s?`<button class="row" data-room="${esc(m.id)}">${badge(stat({id:null,r:[r]}))}<span class="grow"><b>${esc(s.name)}</b><small>${dry(r)}${esc([roomName(m),day(r.at),r.vouches?r.vouches+(r.vouches==1?' vouch':' vouches'):'',r.anon&&'anonymous, only you see it here'].filter(Boolean).join(' · '))}</small>${r.text?`<span class="q">${esc(r.text)}</span>`:''}</span></button>`:''}).join(''):'<p>No ratings yet.</p>'}`;
 }
 // PWD friendly only shows when someone says so. "Not seen" would read oddly for it.
@@ -1298,7 +1298,7 @@ document.addEventListener('click',e=>{
   if(D.to)return go('merge',{mg:{...S.mg,to:D.to}});
   if(D.vouch)return vouch(D.vouch);
   if(D.user)return openUser(D.user);
-  if(D.trust){const n=S.person.username;return act(()=>store.setTrust(n,{yes:true,no:false,auto:null}[D.trust]),()=>openUser(n),'trust')}
+  if(D.trust){if(e.target.closest('[aria-pressed=true]'))return;const n=S.person.username;return act(()=>store.setTrust(n,{yes:true,no:false,auto:null}[D.trust]),()=>openUser(n),'trust')}
   if(D.keep)return act(()=>store.keepReported(D.keep),()=>go('reports'),'keep');
   if(D.with)return signInWith(D.with);
   if(D.del)return del(D.del,D.id);
