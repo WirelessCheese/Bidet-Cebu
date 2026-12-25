@@ -20,13 +20,29 @@ The list stays empty until part 2 is done.
 ## Part 2: share ratings between everyone (Supabase)
 
 1. Make a free account at https://supabase.com and create a new project. Pick a region near the Philippines, such as Singapore. Keep the database password private; this site doesn't need it.
-2. Open **SQL Editor**, paste in everything from `setup.sql`, and press **Run** once.
-3. Follow `setup.html` on your site (`https://YOURNAME.github.io/REPO/setup.html`) to turn on Google and GitHub sign-in, run `upgrade-0.5.sql`, and make yourself admin.
-4. Find your **Project URL** and **publishable key** (**Connect**, or **Settings > API Keys**).
-5. On GitHub, edit `config.js`, put both between the quotes, and commit.
-6. Reload the site and sign in.
+2. Open **SQL Editor** and run every file in the `database` folder, one at a time: `setup.sql` first, then each `upgrade` file in number order (0.5, 0.6, 0.7, 0.7.2, 0.8.5, 0.9, 0.11, 0.14, 0.15, 0.16). Check that each one says success before the next.
+3. Under **Authentication > URL Configuration**, put your site's address in **Site URL** and add it under **Redirect URLs**. If you use the preview, add its address there too.
+4. Turn on sign-in, below.
+5. Find your **Project URL** and **publishable key** (**Connect**, or **Settings > API Keys**).
+6. On GitHub, edit `config.js`, put both between the quotes, and commit.
+7. Reload the site, sign in and pick a username.
+8. To make yourself admin, run this in the SQL Editor with your username, then reload the site:
 
-The publishable key is meant to be public, because the rules in `setup.sql` protect the data.
+```sql
+insert into public.admins (id) select id from public.profiles where lower(username) = lower('YOUR_USERNAME') returning id;
+```
+
+### Sign-in with GitHub and Google
+
+Both need this callback address: `https://YOURPROJECT.supabase.co/auth/v1/callback`
+
+- **GitHub:** at **Settings > Developer settings > OAuth apps**, make a new app. Use your site's address as the homepage and the callback address above. Leave Device Flow off, then generate a client secret.
+- **Google:** in the Google Auth Platform, make a project with an **External** audience and a **Web application** client. Under JavaScript origins put `https://YOURNAME.github.io`, and under redirect URIs put the callback address. Then press **Publish app** under Audience, or only test users can sign in.
+- In Supabase, under **Authentication > Sign In / Providers**, turn on both and paste in each client ID and secret. Keep **Allow anonymous sign-ins** off.
+
+**The client secrets go only into Supabase.** Never put them on GitHub or in a chat.
+
+The publishable key is meant to be public, because the rules in the database protect the data.
 **Never put the secret key in these files or in a chat.**
 
 ## Good to know
@@ -37,7 +53,7 @@ The publishable key is meant to be public, because the rules in `setup.sql` prot
 
 ## Reporting a bug
 
-Tap **Copy debug info** at the bottom of the list. Paste it to Claude with what you did, what you expected and what happened.
+As an admin, tap **Copy debug info** at the bottom of the list. Paste it to Claude with what you did, what you expected and what happened.
 
 ## The files
 
@@ -49,6 +65,8 @@ Tap **Copy debug info** at the bottom of the list. Paste it to Claude with what 
 | `store.js` | Saving and loading |
 | `config.js` | Your Supabase settings |
 | `barangays.json` | Barangay outlines (PSA, via faeldon/philippines-json-maps) |
-| `setup.sql`, then each `upgrade` file in number order | Create the database, run in that order |
+| `database` | The scripts that create the database |
+| `check` | The nudity and face checkers, downloaded only when someone adds a photo |
+| `privacy.html`, `credits.html` | Those two pages |
+| `preview` | A copy of the site for trying changes first |
 | `webp.js`, `webp.wasm` | Makes smaller photos on iPhones (see `webp-license.txt`) |
-| `setup.html` | Setup steps with copy buttons |
