@@ -32,7 +32,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.18.1';
+const VERSION='0.19.0';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -568,7 +568,7 @@ async function vouch(id){
 }
 /* profiles */
 async function openUser(name){
-  try{await refresh();const p=await store.profile(name);if(!p)return say('That profile isn’t there anymore.');go('person',{person:p})}
+  try{await refresh();const p=await store.profile(name);if(!p)return say('That profile isn’t there anymore.');$('ranks').open&&$('ranks').close();go('person',{person:p})}
   catch(e){oops('profile',e);say('That profile couldn’t be loaded. Check your internet and try again.')}
 }
 function rankCard(n){
@@ -576,16 +576,33 @@ function rankCard(n){
   return`<div class="card ranks"><b>${next?'Next rank: '+next[1]:'You’re at the very top'}</b><div class="bar"><i style="--w:${next?n/next[0]*100:100}%"></i><b>${n}${next?'/'+next[0]:''}</b></div></div>`;
 }
 function ranks(){
-  const on=user?.points==null?0:rankNo(user.points),d=$('ranks');
+  const on=user?.points==null?0:rankNo(user.points);
   $('ranksbody').innerHTML=`<h2>How ranks work</h2><p>Rate CRs to rank up.</p><ol>${RANKS.map(([k,t],i)=>`<li${i===on-1?' class="on"':''}><b>${t}</b><span>${k} ${k===1?'CR':'CRs'}</span></li>`).join('')}</ol>
 <ul><li><b>Rate it while you’re there.</b> No time? Tap <b>Rate later</b> before you leave, then finish at home.</li><li><b>Rated from home?</b> It counts once someone vouches for it.</li><li><b>Anonymous ratings</b> don’t count.</li></ul>
 <small><b>Rate later</b> only shows when you’re near the CR and location is on. Up to 5 CRs a day and 3 in one place. Vouches from accounts under a week old don’t count yet.</small>`;
-  d.showModal();d.scrollTop=0;track();
+  popRanks('How ranks work','Got it');
+}
+// Ranks and Top raters share one pop-up.
+function popRanks(name,done){const d=$('ranks');d.setAttribute('aria-label',name);d.querySelector('.go').textContent=done;if(!d.open)d.showModal();d.scrollTop=0;track()}
+/* Top raters. Only linked from your own profile, and only once a few people have points. */
+const manyRaters=()=>user?.admin||new Set(revs.filter(r=>!r.anon&&r.points>0).map(r=>r.author)).size>=3;
+const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th'),crs=n=>`${n} ${+n===1?'CR':'CRs'}`;
+let topAsk=0;
+async function topRaters(month=true){
+  const ask=++topAsk;let list;
+  try{list=await store.topRaters(month)}catch(e){oops('top raters',e);return say('Top raters couldn’t be loaded. Check your internet and try again.')}
+  if(ask!==topAsk||!user||S.view!=='person')return;
+  const me=list.find(r=>r.mine),top=list.slice(0,10),name=new Date().toLocaleDateString('en-PH',{month:'long',timeZone:'Asia/Manila'});
+  $('ranksbody').innerHTML=`<h2>Top raters</h2><div class="when"><button data-act="topmonth" aria-pressed="${month}">${name}</button><button data-act="topall" aria-pressed="${!month}">All time</button></div>
+${user.hide_rank?'<p>You’re not on here because your rank is hidden. You can change that in Settings.</p>':me?(top.includes(me)?'':`<p><b>You’re ${nth(+me.place)}</b> with ${crs(me.points)}.</p>`):top.length?'<p>Rate a CR while you’re there to get on here.</p>':''}
+${top.length?`<ol class="tops">${top.map(r=>`<li><button data-user="${esc(r.username)}"${r.mine?' class="on"':''}><i>${r.place}</i>${face(r.avatar,r.username)}<span><b>${esc(r.username)}</b><small>${rankName(r.total)}</small></span><b>${crs(r.points)}</b></button></li>`).join('')}</ol>`:`<p>${month?`Nobody has rated a CR in ${name} yet. First place is open.`:'Nobody is on here yet.'}</p>`}
+<small>Counts the same ratings as ranks. Anonymous ratings don’t count.</small>`;
+  popRanks('Top raters','Close');
 }
 function person(){
   const p=S.person,mine=p.mine,list=revs.filter(r=>mine?r.mine:!r.anon&&r.author===p.username).sort((a,b)=>b.at-a.at),named=list.filter(r=>!r.anon).length;
   const step=(n,of,t)=>`<div class="bar"><span>${t}</span><i style="--w:${Math.min(100,n/of*100)}%"></i><b>${n}/${of}</b></div>`;
-  return`<button data-act="undo">Back</button><div class="head" style="margin-top:12px">${face(p.avatar,p.username,64)}<div><h2>${esc(p.username)}</h2>${tag(p.badge)}${rankName(p.points)||(mine&&p.points!=null)?`<div class="rk"><b>${rankName(p.points)||'No rank yet'}</b><button data-act="ranks" aria-label="How ranks work">?</button></div>`:''}<small style="display:block">Joined ${new Date(p.joined).toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</small></div></div>
+  return`<button data-act="undo">Back</button><div class="head" style="margin-top:12px">${face(p.avatar,p.username,64)}<div><h2>${esc(p.username)}</h2>${tag(p.badge)}${rankName(p.points)||(mine&&p.points!=null)?`<div class="rk"><b>${rankName(p.points)||'No rank yet'}</b><button data-act="ranks" aria-label="How ranks work">?</button>${mine&&manyRaters()?'<button class="toplink" data-act="topmonth">Top raters</button>':''}</div>`:''}<small style="display:block">Joined ${new Date(p.joined).toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</small></div></div>
 <p>${named} ${named===1?'rating':'ratings'} · ${p.vouches} ${p.vouches==1?'vouch':'vouches'}</p>
 ${mine&&p.points!=null?rankCard(+p.points):''}
 ${(mine||user?.admin)&&!p.badge?`<div class="card"><b>${mine?'Your way':'Progress'} to Trusted</b>${step(p.people,5,'People')}${step(p.ratings,3,'Ratings')}${step(p.places,3,'Places')}<small>Counts vouches on named ratings, from people who joined at least a week ago and have rated a CR themselves.</small></div>`:''}
@@ -1299,7 +1316,7 @@ document.addEventListener('click',e=>{
     debug,
 back:()=>go('list',{id:null,room:null}),tools:foldTools,share,sharesite:shareSite,emergency,nownext:()=>{turn=(turn+1)%hurry.length;nowPick()},nowclose:()=>$('now').close(),clear:()=>{$('q').value='';setPref('who','any');go('list',{q:'',fil:[]})},
     cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
-    ranks,ranksclose:()=>$('ranks').close(),here,keepspot:()=>here(true),retry:()=>jobs.filter(j=>j.bad).forEach(runJob),drop:()=>{jobs=jobs.filter(j=>!j.bad);pill()}
+    ranks,topmonth:()=>topRaters(true),topall:()=>topRaters(false),ranksclose:()=>$('ranks').close(),here,keepspot:()=>here(true),retry:()=>jobs.filter(j=>j.bad).forEach(runJob),drop:()=>{jobs=jobs.filter(j=>!j.bad);pill()}
   })[D.act]?.();
 });
 document.addEventListener('click',e=>{const x=e.target.closest('[data-went]');if(x)write1('went',[{spot:x.dataset.went,t:Date.now()}]);if(e.target.closest('#cheer'))$('cheer').hidden=true});

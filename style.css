@@ -306,3 +306,8 @@ input[type=time]{-webkit-appearance:none;appearance:none;display:block;text-alig
 .sc,.pin text{color:#0d2a33}.pin text{fill:#0d2a33}
 .tag.jam{display:inline-block;background:#ff7a66;color:#3a0d05;margin-right:3px;white-space:nowrap}
 .quick{display:flex;flex-wrap:wrap;gap:4px 18px}
+/* top raters */
+.rk .toplink{width:auto;height:auto;padding:2px 12px;margin-left:4px;border-radius:14px;font-size:14px}
+.when{display:flex;gap:8px;margin:12px 0}.when button{flex:1}.when [aria-pressed=true]{background:var(--main);color:var(--on)}
+#ranks .tops li{display:block;padding:0}.tops button{display:grid;grid-template-columns:26px auto minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:56px;padding:6px 12px;text-align:left;background:none;box-shadow:none;border-radius:14px}
+.tops i{font-style:normal;font-weight:800;text-align:center}.tops span b,.tops small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tops .on{background:var(--main);color:var(--on)}.tops .on small{color:inherit}

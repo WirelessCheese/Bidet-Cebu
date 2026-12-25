@@ -20,7 +20,7 @@ The list stays empty until part 2 is done.
 ## Part 2: share ratings between everyone (Supabase)
 
 1. Make a free account at https://supabase.com and create a new project. Pick a region near the Philippines, such as Singapore. Keep the database password private; this site doesn't need it.
-2. Open **SQL Editor** and run every file in the `database` folder, one at a time: `setup.sql` first, then each `upgrade` file in number order (0.5, 0.6, 0.7, 0.7.2, 0.8.5, 0.9, 0.11, 0.14, 0.15, 0.16, 0.18). Check that each one says success before the next.
+2. Open **SQL Editor** and run every file in the `database` folder, one at a time: `setup.sql` first, then each `upgrade` file in number order (0.5, 0.6, 0.7, 0.7.2, 0.8.5, 0.9, 0.11, 0.14, 0.15, 0.16, 0.18, 0.19). Check that each one says success before the next.
 3. Under **Authentication > URL Configuration**, put your site's address in **Site URL** and add it under **Redirect URLs**. If you use the preview, add its address there too.
 4. Turn on sign-in, below.
 5. Find your **Project URL** and **publishable key** (**Connect**, or **Settings > API Keys**).
