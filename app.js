@@ -30,7 +30,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.16.2';
+const VERSION='0.16.3';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -98,9 +98,8 @@ function holiday(s,at=new Date()){
   const g=y%19,c=y/100|0,h=(c-(c>>2)-((8*c+13)/25|0)+19*g+15)%30,i=h-(h/28|0)*(1-(29/(h+1)|0)*((21-g)/11|0)),j=(y+(y>>2)+i+2-c+(c>>2))%7,l=i-j,m=3+((l+40)/44|0),e=Date.UTC(y,m-1,l+28-31*(m>>2)),n=(e-Date.UTC(y,d.getUTCMonth(),d.getUTCDate()))/864e5;
   return n>=1&&n<=3;
 }
-const beenBy=s=>closeTo(s)||wasAt(s.id),ownHours=s=>s.mine||user?.admin||revs.some(r=>r.mine&&r.badge==='trusted'),setsHours=ownHours;
+const beenBy=s=>closeTo(s)||wasAt(s.id),ownHours=s=>s.mine||user?.admin||revs.some(r=>r.mine&&r.badge==='trusted');
 function hoursLine(s){
-  if(s.opens===undefined)return'';
   if(s.opens==null)return`<p class="hours"><button class="quiet" data-hours="${esc(s.id)}">Add opening hours</button></p>`;
   const o=openNow(s),all=s.opens===0&&s.closes===1440,fix=!ownHours(s)&&user&&beenBy(s)?` <button class="quiet" data-hours="${esc(s.id)}">Wrong? Fix it</button>`:'';
   if(holiday(s)&&o!==false)return`<p class="hours"><b class="isshut">Holiday hours may be different.</b> Usually ${all?'open 24 hours':hm(s.opens)+' to '+hm(s.closes)}${fix}</p>`;
@@ -393,7 +392,9 @@ async function lookNear(){
   const id=S.id,s=spots.find(x=>x.id===id);if(!s||closeTo(s))return;
   try{if(await allowed()){await askWhere();if(S.id===id&&closeTo(s)&&['detail','room'].includes(S.view))fresh()}}catch{}
 }
-const askWhere=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const at={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(!me||at.acc<=me.acc||at.t-(me.t||0)>120000)me=at;ok(at)},no,{enableHighAccuracy:true,timeout:15000,maximumAge:0}):no(new Error('no location')));
+// Keeps the better reading, unless the last one is over two minutes old.
+function gotFix(p){const at={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(!me||at.acc<=me.acc||at.t-(me.t||0)>120000)me=at;return at}
+const askWhere=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok(gotFix(p)),no,{enableHighAccuracy:true,timeout:15000,maximumAge:0}):no(new Error('no location')));
 async function imHere(id){
   const b=last,html=b?.textContent,s=spots.find(x=>x.id===id);if(!s)return;
   if(!closeTo(s)){
@@ -543,7 +544,7 @@ function detail(){
 <div class="head">${badge(t)}<div><h2>${esc(s.name)}</h2><small>${esc([areaOf(s),far(meters(s.lat,s.lng))].filter(Boolean).join(' · '))}</small></div></div>
 <div class="acts trio"><a href="https://www.google.com/maps/dir/?api=1&destination=${+s.lat},${+s.lng}" target="_blank" rel="noopener">Directions</a><button data-act="share">${G.share} Share</button>${hereBtn(s)}</div>${hoursLine(s)}
 ${rs.length===1?roomBody(rs[0]):rs.length?`<h3>${rs.length} CRs here</h3>${rs.map(m=>roomRow(m,'data-room')).join('')}`:'<p>No CRs listed here yet.</p>'}
-${manage((rs.length===1?roomTools(rs[0]):'')+(s.mine||user?.admin?`<button data-edit="spot" data-id="${esc(s.id)}">Edit name</button><button data-move="${esc(s.id)}">Move pin</button>`:'')+(s.opens!=null&&setsHours(s)?`<button data-hours="${esc(s.id)}">Edit opening hours</button>`:'')+(user?.admin&&spots.length>1?'<button data-merge="spot">Merge with another place</button>':'')+(canDrop(s,posts)?ask('spot',s.id,'Delete this place','Yes, delete it with everything in it'):''),'<button data-act="newroom">Add another CR here</button>')}
+${manage((rs.length===1?roomTools(rs[0]):'')+(s.mine||user?.admin?`<button data-edit="spot" data-id="${esc(s.id)}">Edit name</button><button data-move="${esc(s.id)}">Move pin</button>`:'')+(s.opens!=null&&ownHours(s)?`<button data-hours="${esc(s.id)}">Edit opening hours</button>`:'')+(user?.admin&&spots.length>1?'<button data-merge="spot">Merge with another place</button>':'')+(canDrop(s,posts)?ask('spot',s.id,'Delete this place','Yes, delete it with everything in it'):''),'<button data-act="newroom">Add another CR here</button>')}
 ${s.mine||user?.admin?'':`<p class="wrong"><button class="flag" data-rep="spot" data-id="${esc(s.id)}">${flag}Report this place</button></p>`}`;
 }
 function room(){
@@ -1002,7 +1003,7 @@ function emergency(){
   if(!navigator.geolocation)return lost1();
   // A quick, rough position is enough to pick the nearest one.
   navigator.geolocation.getCurrentPosition(p=>{
-    const at={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(!me||at.acc<=me.acc||at.t-(me.t||0)>120000)me=at;
+    const at=gotFix(p);
     if(id===ask1&&$('now').open)found1(at);
   },e=>{oops('emergency',e);if(id===ask1&&$('now').open)lost1(e.code===1)},{enableHighAccuracy:false,timeout:12000,maximumAge:120000});
 }
