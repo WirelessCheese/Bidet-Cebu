@@ -36,7 +36,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.21.6';
+const VERSION='0.21.7';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -1013,21 +1013,24 @@ function menuBody(){
     +'<hr>'+it('sharesite','Share Libang')+(asApp()?'':it('installhelp','Get the app'))+it('settings','Settings')+(user?.admin?it('debug','Copy debug info'):'')+(me1?it('signout','Sign out'):'')
     +`<div class="foot"><small id="ver">Version ${VERSION}</small><a href="privacy.html">Privacy</a><a href="credits.html">Credits</a></div>`;
 }
-// Goes back into your avatar, the same way it came out. It counts as closed right away.
-let leaving=false;
+// Goes back into your avatar, the same way it came out. The real pop-up closes at once: iPhones keep the clock and
+// address bar dark for as long as one is open. What shrinks after that is only for show, and taps go right through it.
+let leaving=null;
 function shutMenu(){
   const d=$('menu'),m=$('menubody');if(!d.open||leaving)return;
   if(still.matches)return d.close();
-  const q=$('me').getBoundingClientRect(),r=m.getBoundingClientRect(),mid=(a,b)=>(a+b)/2;leaving=true;
+  const q=$('me').getBoundingClientRect(),r=m.getBoundingClientRect(),mid=(a,b)=>(a+b)/2;
   // Lands right on top of your avatar.
   const end=`translate(${(mid(q.left,q.right)-mid(r.left,r.right))*.1}px,${(mid(q.top,q.bottom)-mid(r.top,r.bottom))*.1}px) scale(.1)`;
-  d.classList.add('out');track();
+  const moves=[];leaving=()=>{leaving=null;d.close();d.classList.remove('out');moves.forEach(x=>x.cancel())};
+  d.classList.add('out');d.close();d.show();document.activeElement?.blur();track();
   // The words go first, so the box stays solid while it shrinks instead of turning into tiny text over the map.
-  const words=[...m.children].map(x=>x.animate([{opacity:1},{opacity:0}],{duration:70,fill:'forwards'}));
+  moves.push(...[...m.children].map(x=>x.animate([{opacity:1},{opacity:0}],{duration:70,fill:'forwards'})));
   const a=m.animate([{opacity:1,transform:'none'},{opacity:1,offset:.9},{opacity:0,transform:end}],{duration:300,easing:'cubic-bezier(.35,.15,.25,1)',fill:'forwards'});
-  a.onfinish=()=>{d.close();a.cancel();words.forEach(w=>w.cancel());pop($('me'),0,1.12)};
+  moves.push(a);a.onfinish=()=>{leaving?.();pop($('me'),0,1.12)};
 }
 function menu(){
+  leaving?.();
   const d=$('menu'),r=$('me').getBoundingClientRect();menuBody();
   d.style.top=r.bottom+10+'px';d.style.left=Math.max(12,r.right-Math.min(300,innerWidth-24))+'px';const m=$('menubody');m.style.maxHeight=innerHeight-r.bottom-24+'px';
   m.style.transformOrigin=`${r.left+r.width/2-parseFloat(d.style.left)}px ${-10-r.height/2}px`;
@@ -1130,7 +1133,7 @@ ${whyThis(o)}
 <div class="stack"><a class="btn${shut?'':' go'}" href="${G_MAPS}dir/?api=1&destination=${+s.lat},${+s.lng}${d<1500?'&travelmode=walking':''}" target="_blank" rel="noopener" data-went="${esc(s.id)}">${shut?'Go there anyway':'Take me there!'}</a>${d>1500?elsewhere:''}${hurry.length>1?`<button data-act="nownext">${turn+1<hurry.length?'Show another one':'Back to the first one'}</button>`:''}<button class="quiet" data-nowopen="${esc(s.id)}">See details</button></div>`);
 }
 $('ranks').addEventListener('close',()=>track());
-$('menu').addEventListener('close',()=>{leaving=false;$('menu').classList.remove('out');track()});
+$('menu').addEventListener('close',()=>track());
 $('menu').addEventListener('cancel',e=>{e.preventDefault();shutMenu()});
 $('menu').addEventListener('click',e=>{if(e.target===$('menu'))shutMenu()});
 addEventListener('resize',()=>$('menu').open&&$('menu').close());
