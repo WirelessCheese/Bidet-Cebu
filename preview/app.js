@@ -36,7 +36,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.22.0';
+const VERSION='0.22.1';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -1344,13 +1344,13 @@ async function putBack(file){
 const since=t=>Math.floor((Date.now()-Date.parse(t))/864e5);
 // One card at a time on top of the list: a backup or something to finish comes before the app.
 const top1=()=>{const quiet=S.q||S.fil.length,cards=nag()+(quiet?'':todo());return cards||(quiet?'':appBar())};
-// A slim bar about the app, only on phones. Closing it hides it for a month, opening the steps for a week.
+// A slim bar about the app, only on phones. It's back on every visit. Coming back within half an hour counts as the same one.
 const onPhone=isIOS||/Android|HarmonyOS|OpenHarmony/i.test(UA);
-const hideApp=days=>setPref('getapp',Date.now()+days*864e5);
-const appBar=()=>!onPhone||asApp()||+pref('getapp',0)>Date.now()?'':`<div class="appbar" id="appbar"><button data-act="getapp"><img src="icon-192.png" width="40" height="40" alt=""><span><b>Get the Libang app</b><small>Free, no app store needed</small></span></button><button data-act="noapp" aria-label="Close"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>`;
+const hideApp=(ms=18e5)=>setPref('appbar',Date.now()+ms);
+const appBar=()=>!onPhone||asApp()||+pref('appbar',0)>Date.now()?'':`<div class="appbar" id="appbar"><button data-act="getapp"><img src="icon-192.png" width="40" height="40" alt=""><span><b>Get the Libang app</b><small>Open it in one tap, no link to type</small></span></button><button data-act="noapp" aria-label="Close"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>`;
 // Folds away, and the list slides up into its place.
 function noApp(){
-  hideApp(30);const b=$('appbar');if(!b)return;if(still.matches)return b.remove();
+  hideApp();const b=$('appbar');if(!b)return;if(still.matches)return b.remove();
   const h=b.offsetHeight,m=getComputedStyle(b).marginBottom;b.style.overflow='hidden';b.style.pointerEvents='none';$('body').classList.remove('in');
   b.animate([{height:h+'px',marginBottom:m,opacity:1},{opacity:0,offset:.45},{height:0,marginBottom:0,opacity:0}],{duration:340,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'}).onfinish=()=>b.remove();
 }
@@ -1412,7 +1412,7 @@ document.addEventListener('click',e=>{
   if(D.go){const m=MARKS[D.go];return glide([m[1],m[2]],16)}
   if(b.id==='find')return locate();
   ({add,newroom,post,undo,backup,later:()=>{setPref('later',Date.now()+864e5);draw()},skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),differs:()=>{S.draft.differs=true;save()},public:()=>{S.draft.public=true;save()},nohours:()=>saveHours(true),hourskip:()=>afterHours(),otherhours:()=>{S.hr.other=true;draw()},
-    bans:()=>openBans(),signin:()=>go('signin',{id:null}),editme:()=>setup(),more:()=>{most+=20;$('body').innerHTML=list()},noapp:noApp,getapp:async()=>{hideApp(7);if(!offer)return go('install',{os:null,way:null});const o=offer;offer=null;await o.prompt();if(S.view==='list')noApp();if((await o.userChoice)?.outcome!=='accepted')hideApp(30)},installhelp:()=>go('install',{os:null,way:null}),install:async()=>{const o=offer;offer=null;await o?.prompt();draw()},
+    bans:()=>openBans(),signin:()=>go('signin',{id:null}),editme:()=>setup(),more:()=>{most+=20;$('body').innerHTML=list()},noapp:noApp,getapp:async()=>{hideApp();if(!offer)return go('install',{os:null,way:null});const o=offer;offer=null;await o.prompt();if(S.view==='list')noApp();if((await o.userChoice)?.outcome==='accepted')hideApp(365*864e5)},installhelp:()=>go('install',{os:null,way:null}),install:async()=>{const o=offer;offer=null;await o?.prompt();draw()},
     copylink:async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);note('Link copied. Paste it in '+(isIOS?'Safari.':'Chrome.'))}catch{say(u)}},domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
     signout:async()=>{await store.signOut();user=null;known.clear();await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug,
@@ -1499,6 +1499,6 @@ async function boot(){
   }
   waiting=null;track();
   // Pick up other people's ratings when the page is opened again.
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)refresh().then(()=>{if(read1('went').length&&S.view==='list')fresh()})});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)refresh().then(()=>{if(S.view==='list'&&(read1('went').length||!S.q&&!$('appbar')&&appBar()))fresh()})});
 }
 boot();
