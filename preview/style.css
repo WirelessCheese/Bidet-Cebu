@@ -313,3 +313,5 @@ input[type=time]{-webkit-appearance:none;appearance:none;display:block;text-alig
 .tops i{font-style:normal;font-weight:800;text-align:center}.tops span b,.tops small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tops .on{background:var(--main);color:var(--on)}.tops .on small{color:inherit}
 .card .when button{padding-inline:6px;font-size:15px}.card .when button:not([aria-pressed=true]){background:var(--bg)}
 .tip{margin:10px 0!important;padding:10px 14px;border-radius:16px;background:light-dark(#fff0c9,#4a3a12);color:light-dark(#3f2c00,#ffe6a6)}.spotat{display:block;margin-top:2px;overflow-wrap:anywhere}
+/* Two even columns. When that leaves one over, None of these takes the whole row. */
+#gotbox .has{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#gotbox .has:has(>label[hidden])>label:last-child{grid-column:1/-1}

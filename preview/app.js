@@ -9,7 +9,7 @@ const QUICK=[['flush','Does it flush?','Flush',{5:'Good',3:'Weak',1:'Broken'}],[
 const RATE=[['pressure','Bidet pressure','Trickle','Power wash'],['clean','Cleanliness','Avoid','Spotless'],['cond','Bidet condition','Broken or leaking','Like new']];
 const TICK=[['soap','Soap'],['sanitizer','Hand sanitizer'],['napkin','Sanitary napkins'],['lock','Door locks'],['pwd','PWD friendly']];
 // Where the tissue is. Saved as two answers: tissue (in the stall) and tissueout (outside it).
-const PAPER={1:'In the stall',2:'Outside the stall',3:'None'};
+const PAPER={1:'In the stall',2:'Outside',3:'None'};
 // Older ratings only had one Tissue tick, so 4 is "ticked, but not where" and 5 is "not ticked", which often meant it was outside.
 const paperOf=h=>h?.tissueout?2:h?.tissue===true?(h.tissueout===false?1:4):h?.tissue===false?(h.tissueout===false?3:5):null;
 // Only asked where it makes sense.
@@ -36,7 +36,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.20.0';
+const VERSION='0.20.1';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
