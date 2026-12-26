@@ -36,7 +36,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.20.1';
+const VERSION='0.20.2';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -905,18 +905,21 @@ const HOW={
     ['Brave',[`Tap ${G.vdots}.`,'Tap <b>Install and create shortcut</b>.','Tap <b>Install</b>.','Tap <b>Add to home screen</b>.']],
     ['Samsung Internet',[`Tap ${G.down} in the address bar, then <b>Install</b>.`,`No icon there? Tap ${G.lines} at the bottom right, then <b>Add page to</b>, then <b>Home screen</b>.`]],
     ['Other browsers',[`Open the menu and look for <b>Install</b>, <b>Add to Home screen</b> or <b>Add to</b>. This includes Huawei Browser, Opera and Firefox.`,'Not there? Open Libang in Chrome.']]],''],
-  computer:['Computer',[['Chrome or Edge, on Windows, Mac or Chromebook',[`Click ${G.down} <b>Install</b> at the right end of the address bar.`,'Click <b>Install</b> again to confirm.']],
+  computer:['Computer',[['Chrome or Edge',[`Click ${G.down} <b>Install</b> at the right end of the address bar.`,'Click <b>Install</b> again to confirm.']],
     ['Safari on Mac',['In the menu bar, click <b>File</b>.','Click <b>Add to Dock</b>. This needs macOS Sonoma or newer.']],
-    ['Opera, Opera GX or Firefox',['Bookmark Libang instead, or open it in Chrome or Edge to install it.']]],'Your phone is more accurate at finding where you are.'],
+    ['Opera or Firefox',['Bookmark Libang instead, or open it in Chrome or Edge to install it.']]],'Your phone is more accurate at finding where you are.'],
 };
 const outside=()=>chatApp?`<div class="card"><b>First, open Libang in ${isIOS?'Safari':'Chrome'}</b><p>You’re inside ${insideName} right now. ${S.view==='signin'?'Google doesn’t allow signing in from here.':'It can’t add apps to your phone.'} Tap its menu ${G.dots} and choose <b>Open in browser</b>, or copy the link and paste it in ${isIOS?'Safari':'Chrome'}.</p><div class="acts"><button data-act="copylink">Copy link</button></div></div>`:'';
+// Opens on the steps for the browser they're using. Brave says it's Chrome, but has its own marker.
+const myWay={iphone:()=>/CriOS/.test(UA)?1:0,android:()=>/SamsungBrowser/.test(UA)?2:/OPR|Opera|Firefox|HuaweiBrowser|EdgA|HarmonyOS|OpenHarmony/i.test(UA)?3:navigator.brave?1:0,computer:()=>/OPR|Firefox/.test(UA)?2:/Safari/.test(UA)&&!/Chrome|Chromium/.test(UA)?1:0};
 function install(){
-  const now=S.os||(isIOS?'iphone':/Android|HarmonyOS|OpenHarmony/i.test(UA)?'android':'computer'),[,ways,note]=HOW[now];
+  const mine=isIOS?'iphone':/Android|HarmonyOS|OpenHarmony/i.test(UA)?'android':'computer',now=S.os||mine,[,ways,note]=HOW[now],at=S.way??(now===mine?myWay[mine]():0),steps=ways[at][1];
   if(asApp())return'<button data-act="back">Back to the list</button><h2 class="t">You’re all set</h2><p>You’re using Libang as an app already.</p>';
   return`<button data-act="back">Back to the list</button><h2 class="t">Put Libang on your home screen</h2><p>It opens full screen like an app. It’s free, takes almost no space, and updates by itself.</p>
 ${outside()}${offer?'<button class="go wide" data-act="install">Install Libang</button><p><small>Or follow the steps below.</small></p>':''}
 <div class="seg os" role="group" aria-label="Your device">${Object.entries(HOW).map(([k,[n]])=>`<button data-os="${k}" aria-pressed="${k===now}">${n}</button>`).join('')}</div>
-${ways.map(([n,steps])=>`<h3>${n}</h3>${steps.length>1?`<ol class="steps">${steps.map(x=>`<li><span>${x}</span></li>`).join('')}</ol>`:`<p>${steps[0]}</p>`}`).join('')}${note?`<p class="card">${note}</p>`:''}`;
+<h3>Which browser?</h3><div class="ways" role="group" aria-label="Your browser">${ways.map(([n],i)=>`<button data-way="${i}" aria-pressed="${i===at}">${n}</button>`).join('')}</div>
+${steps.length>1?`<ol class="steps">${steps.map(x=>`<li><span>${x}</span></li>`).join('')}</ol>`:`<p>${steps[0]}</p>`}${note?`<p class="card">${note}</p>`:''}`;
 }
 // A delete button that asks once more before doing anything.
 const ask=(kind,id,label,yes)=>S.sure===kind+id?`<span class="acts"><button class="bad" data-del="${kind}" data-id="${esc(id)}">${yes}</button><button data-act="keep">Cancel</button></span>`:`<button class="bad" data-sure="${esc(kind+id)}">${label}</button>`;
@@ -1304,7 +1307,8 @@ document.addEventListener('click',e=>{
     if(D.show){open1.add(D.show);shut.delete(D.show)}else{open1.delete(D.hide);shut.add(D.hide)}
     const y=$('panel').scrollTop;draw();$('panel').scrollTop=y;return;
   }
-  if(D.os){S.os=D.os;return draw()}
+  if(D.os){S.os=D.os;S.way=null;return draw()}
+  if(D.way){S.way=+D.way;return draw()}
   if(D.move){const x=spots.find(x=>x.id===D.move);best=picked=null;go('place',{room:null,draft:null,mv:x.id});glide([x.lat,x.lng],18);return}
   if(D.clear){peek.add(D.clear);const y=$('panel').scrollTop;draw();$('panel').scrollTop=y;return}
   if(D.unblock)return act(()=>store.unblock(D.unblock),()=>openBans('Unblocked. They can post again.'),'unblock');
@@ -1328,7 +1332,7 @@ document.addEventListener('click',e=>{
   if(D.go){const m=MARKS[D.go];return glide([m[1],m[2]],16)}
   if(b.id==='find')return locate();
   ({add,newroom,post,undo,backup,later:()=>{setPref('later',Date.now()+864e5);draw()},skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),differs:()=>{S.draft.differs=true;save()},public:()=>{S.draft.public=true;save()},nohours:()=>saveHours(true),hourskip:()=>afterHours(),otherhours:()=>{S.hr.other=true;draw()},
-    bans:()=>openBans(),installhelp:()=>go('install',{os:null}),install:async()=>{const o=offer;offer=null;await o?.prompt();draw()},
+    bans:()=>openBans(),installhelp:()=>go('install',{os:null,way:null}),install:async()=>{const o=offer;offer=null;await o?.prompt();draw()},
     copylink:async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);note('Link copied. Paste it in '+(isIOS?'Safari.':'Chrome.'))}catch{say(u)}},domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
     signout:async()=>{await store.signOut();user=null;await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug,
