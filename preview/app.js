@@ -36,7 +36,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.21.0';
+const VERSION='0.21.1';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -297,10 +297,12 @@ function arrange(){
   shownPins=next;spotAt=at;
 }
 // A little splash of drops with how many places are in it. Always light blue, so it can't be mistaken for a rating.
+// iPhones cut off anything outside the picture's own edges while it moves, so leave room around it for the badge and shadow.
+const roomy=(w,W,H)=>{const k=w/W;return`width="${(W+24)*k}" height="${(H+24)*k}" viewBox="-12 -12 ${W+24} ${H+24}" style="margin:${-12*k}px;transform-origin:50% ${(H+12)/(H+24)*100}%"`};
 const SHAPE='M20 1C28 12 38 21 38 32a18 18 0 0 1-36 0C2 21 12 12 20 1z';
 function bubble(g,ll){
   const n=g.length,w=n>99?64:n>9?58:52,h=w*56/60,name=n+' places here. Tap to zoom in.',back=a=>`<path d="${SHAPE}" transform="translate(10 3) rotate(${a} 20 50)" fill="#1795b0" stroke="#fff" stroke-width="2.5"/>`;
-  return L.marker(ll,{title:name,alt:name,zIndexOffset:500,icon:L.divIcon({className:'pin many',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg width="${w}" height="${h}" viewBox="0 0 60 56">${back(-27)}${back(27)}<path d="${SHAPE}" transform="translate(10 3)" fill="#7fe0ee" stroke="#fff" stroke-width="2.5"/><text x="30" y="${n>99?41:43}" style="font-size:${n>99?16:n>9?20:23}px">${n>999?'999+':n}</text></svg>`})}).on('click',()=>split(L.latLngBounds(g.map(s=>[s.lat,s.lng])))).addTo(pins);
+  return L.marker(ll,{title:name,alt:name,zIndexOffset:500,icon:L.divIcon({className:'pin many',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg ${roomy(w,60,56)}>${back(-27)}${back(27)}<path d="${SHAPE}" transform="translate(10 3)" fill="#7fe0ee" stroke="#fff" stroke-width="2.5"/><text x="30" y="${n>99?41:43}" style="font-size:${n>99?16:n>9?20:23}px">${n>999?'999+':n}</text></svg>`})}).on('click',()=>split(L.latLngBounds(g.map(s=>[s.lat,s.lng])))).addTo(pins);
 }
 // Zooms in until they fit between the search bar and the list.
 function split(b){
@@ -309,7 +311,7 @@ function split(b){
 }
 function pin(s,t,big,dim,drop){
   const w=big?48:36,h=w*1.3,fall=drop&&landed.get(s.id)!==big;landed.set(s.id,big);
-  const m=L.marker([s.lat,s.lng],{interactive:!dim,opacity:dim?.55:1,title:s.name+(t.kind==='none'?', no bidet':''),alt:s.name+(t.kind==='none'?', no bidet':''),zIndexOffset:big?1000:0,icon:L.divIcon({className:'pin',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg${fall?' class="fall"':''} width="${w}" height="${h}" viewBox="0 0 40 52"><path d="M20 1C28 12 38 21 38 32a18 18 0 0 1-36 0C2 21 12 12 20 1z" fill="${col(t)}" stroke="#fff" stroke-width="2.5"/><path d="M9 31c0-5 3-10 6-13" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><text x="21" y="39">${num(t.score)}</text>${t.kind==='none'?'<g class="nodrop"><circle cx="33" cy="11" r="9.5"/><path d="M33 5c2.6 3.4 4.4 5.3 4.4 7.9a4.4 4.4 0 0 1-8.8 0C28.6 10.3 30.4 8.4 33 5z"/><path d="M27.5 5.5l11 11"/></g>':''}</svg>`})}).on('click',()=>open(s.id)).addTo(pins);m.spot=s.id;return m;
+  const m=L.marker([s.lat,s.lng],{interactive:!dim,opacity:dim?.55:1,title:s.name+(t.kind==='none'?', no bidet':''),alt:s.name+(t.kind==='none'?', no bidet':''),zIndexOffset:big?1000:0,icon:L.divIcon({className:'pin',iconSize:[w,h],iconAnchor:[w/2,h],html:`<svg${fall?' class="fall"':''} ${roomy(w,40,52)}><path d="M20 1C28 12 38 21 38 32a18 18 0 0 1-36 0C2 21 12 12 20 1z" fill="${col(t)}" stroke="#fff" stroke-width="2.5"/><path d="M9 31c0-5 3-10 6-13" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><text x="21" y="39">${num(t.score)}</text>${t.kind==='none'?'<g class="nodrop"><circle cx="33" cy="11" r="9.5"/><path d="M33 5c2.6 3.4 4.4 5.3 4.4 7.9a4.4 4.4 0 0 1-8.8 0C28.6 10.3 30.4 8.4 33 5z"/><path d="M27.5 5.5l11 11"/></g>':''}</svg>`})}).on('click',()=>open(s.id)).addTo(pins);m.spot=s.id;return m;
 }
 // Regroup while zooming too, not only at the end.
 let regrouped=0;
@@ -582,9 +584,30 @@ async function vouch(id){
   busy=false;
 }
 /* profiles */
-async function openUser(name){
-  try{await refresh();const p=await store.profile(name);if(!p)return say('That profile isn’t there anymore.');$('ranks').open&&$('ranks').close();go('person',{person:p})}
-  catch(e){oops('profile',e);say('That profile couldn’t be loaded. Check your internet and try again.')}
+// Opens right away with what's already on the phone, then fills in the rest when it arrives.
+const known=new Map();
+const getUser=async name=>{const p=await store.profile(name);if(p)known.set(name,p);else known.delete(name);return p};
+function draft1(name){
+  const mine=name===user?.username,r=revs.filter(x=>!x.anon&&x.author===name),l=r[0];
+  if(!mine&&!l)return null;
+  return{username:name,mine,wait:true,avatar:mine?user.avatar:l.avatar,badge:mine&&user.admin?'admin':l?.badge,points:mine?user.points:l.points,vouches:r.reduce((n,x)=>n+ +x.vouches,0)};
+}
+async function openUser(name,again){
+  const now=again?null:known.get(name)||draft1(name);
+  if(now){if($('ranks').open)$('ranks').close();go('person',{person:now})}
+  const here=()=>S.view==='person'&&S.person===now,shown=Date.now();
+  try{
+    const[p]=await Promise.all([getUser(name),refresh()]);
+    if(now){
+      if(!here())return;
+      if(!p){go('list',{id:null,room:null});return say('That profile isn’t there anymore.')}
+      // Let the opening animation finish first.
+      const left=700-(Date.now()-shown);if(left>0)await new Promise(r=>setTimeout(r,left));if(!here())return;
+      const y=$('panel').scrollTop;S.person=p;$('body').classList.remove('in');draw();$('panel').scrollTop=y;return;
+    }
+    if(!p)return say('That profile isn’t there anymore.');
+    if($('ranks').open)$('ranks').close();go('person',{person:p});
+  }catch(e){oops('profile',e);if(!now||here())say(now?'The rest of this profile couldn’t be loaded. Check your internet and try again.':'That profile couldn’t be loaded. Check your internet and try again.')}
 }
 function rankCard(n){
   const next=RANKS[rankNo(n)];
@@ -617,11 +640,11 @@ ${top.length?`<ol class="tops">${top.map(r=>`<li><button data-user="${esc(r.user
 function person(){
   const p=S.person,mine=p.mine,list=revs.filter(r=>mine?r.mine:!r.anon&&r.author===p.username).sort((a,b)=>b.at-a.at),named=list.filter(r=>!r.anon).length;
   const step=(n,of,t)=>`<div class="bar"><span>${t}</span><i style="--w:${Math.min(100,n/of*100)}%"></i><b>${n}/${of}</b></div>`;
-  return`<button data-act="undo">Back</button><div class="head" style="margin-top:12px">${face(p.avatar,p.username,64)}<div><h2>${esc(p.username)}</h2>${tag(p.badge)}${rankName(p.points)||(mine&&p.points!=null)?`<div class="rk"><b>${rankName(p.points)||'No rank yet'}</b><button data-act="ranks" aria-label="How ranks work">?</button>${mine&&manyRaters()?'<button class="toplink" data-act="topmonth">Top raters</button>':''}</div>`:''}<small style="display:block">Joined ${new Date(p.joined).toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</small></div></div>
+  return`<button data-act="undo">Back</button><div class="head" style="margin-top:12px">${face(p.avatar,p.username,64)}<div><h2>${esc(p.username)}</h2>${tag(p.badge)}${rankName(p.points)||(mine&&p.points!=null)?`<div class="rk"><b>${rankName(p.points)||'No rank yet'}</b><button data-act="ranks" aria-label="How ranks work">?</button>${mine&&manyRaters()?'<button class="toplink" data-act="topmonth">Top raters</button>':''}</div>`:''}<small style="display:block">${p.wait?'&nbsp;':'Joined '+new Date(p.joined).toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</small></div></div>
 <p>${named} ${named===1?'rating':'ratings'} · ${p.vouches} ${p.vouches==1?'vouch':'vouches'}</p>
 ${mine&&p.points!=null?rankCard(+p.points):''}
-${(mine||user?.admin&&p.trust!==false)&&!p.badge?`<div class="card"><b>${mine?'Your way':'Progress'} to Trusted</b>${step(p.people,5,'People')}${step(p.ratings,3,'Ratings')}${step(p.places,3,'Places')}<small>Counts vouches on named ratings, from people who joined at least a week ago and have rated a CR themselves.</small></div>`:''}
-${user?.admin&&p.badge!=='admin'?`<div class="card" style="margin-top:12px"><b>Trusted badge</b><div class="when">${[['auto',null,'By vouches'],['yes',true,'Always'],['no',false,'Never']].map(([v,t,n])=>`<button data-trust="${v}" aria-pressed="${(p.trust??null)===t}">${n}</button>`).join('')}</div><small>${p.trust===true?'They have it because you gave it to them.':p.trust===false?'They can’t get it, even with enough vouches.':p.badge?'They earned it from vouches.':'They get it once enough people vouch for them.'}</small></div><div class="acts" style="margin:12px 0 0">${ask('ban',p.username,'Block this person','Yes, block them and remove everything they posted')}</div>`:''}
+${!p.wait&&(mine||user?.admin&&p.trust!==false)&&!p.badge?`<div class="card"><b>${mine?'Your way':'Progress'} to Trusted</b>${step(p.people,5,'People')}${step(p.ratings,3,'Ratings')}${step(p.places,3,'Places')}<small>Counts vouches on named ratings, from people who joined at least a week ago and have rated a CR themselves.</small></div>`:''}
+${!p.wait&&user?.admin&&p.badge!=='admin'?`<div class="card" style="margin-top:12px"><b>Trusted badge</b><div class="when">${[['auto',null,'By vouches'],['yes',true,'Always'],['no',false,'Never']].map(([v,t,n])=>`<button data-trust="${v}" aria-pressed="${(p.trust??null)===t}">${n}</button>`).join('')}</div><small>${p.trust===true?'They have it because you gave it to them.':p.trust===false?'They can’t get it, even with enough vouches.':p.badge?'They earned it from vouches.':'They get it once enough people vouch for them.'}</small></div><div class="acts" style="margin:12px 0 0">${ask('ban',p.username,'Block this person','Yes, block them and remove everything they posted')}</div>`:''}
 <h3>Ratings</h3>${list.length?list.map(r=>{const m=rooms.find(x=>x.id===r.room),s=spots.find(x=>x.id===m?.spot);return s?`<button class="row" data-room="${esc(m.id)}">${badge(stat({id:null,r:[r]}))}<span class="grow"><b>${esc(s.name)}</b><small>${dry(r)}${esc([roomName(m),day(r.at),r.vouches?r.vouches+(r.vouches==1?' vouch':' vouches'):'',r.anon&&'anonymous, only you see it here'].filter(Boolean).join(' · '))}</small>${r.text?`<span class="q">${esc(r.text)}</span>`:''}</span></button>`:''}).join(''):'<p>No ratings yet.</p>'}`;
 }
 // PWD friendly only shows when someone says so. "Not seen" would read oddly for it.
@@ -992,8 +1015,11 @@ function menuBody(){
 }
 function menu(){
   const d=$('menu'),r=$('me').getBoundingClientRect();menuBody();
-  d.style.top=r.bottom+10+'px';d.style.left=Math.max(12,r.right-Math.min(300,innerWidth-24))+'px';d.style.maxHeight=innerHeight-r.bottom-24+'px';
-  d.showModal();d.scrollTop=0;track();
+  d.style.top=r.bottom+10+'px';d.style.left=Math.max(12,r.right-Math.min(300,innerWidth-24))+'px';const m=$('menubody');m.style.maxHeight=innerHeight-r.bottom-24+'px';
+  d.showModal();m.scrollTop=0;track();
+  if(!still.matches)m.animate([{opacity:0,transform:'translateY(-14px) scale(.86)'},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.3,1.6,.5,1)'});
+  // Have your profile ready by the time it's tapped.
+  if(user?.username)getUser(user.username).catch(()=>{});
 }
 function draw(){
   const v=S.view;document.body.dataset.view=v;document.body.classList.toggle('placing',v==='place');document.body.classList.toggle('rating',!['list','detail','room','place'].includes(v));
@@ -1339,7 +1365,7 @@ document.addEventListener('click',e=>{
   if(D.to)return go('merge',{mg:{...S.mg,to:D.to}});
   if(D.vouch)return vouch(D.vouch);
   if(D.user)return openUser(D.user);
-  if(D.trust){if(e.target.closest('[aria-pressed=true]'))return;const n=S.person.username;return act(()=>store.setTrust(n,{yes:true,no:false,auto:null}[D.trust]),()=>openUser(n),'trust')}
+  if(D.trust){if(e.target.closest('[aria-pressed=true]'))return;const n=S.person.username;return act(()=>store.setTrust(n,{yes:true,no:false,auto:null}[D.trust]),()=>openUser(n,true),'trust')}
   if(D.keep)return act(()=>store.keepReported(D.keep),()=>go('reports'),'keep');
   if(D.with)return signInWith(D.with);
   if(D.del)return del(D.del,D.id);
@@ -1353,7 +1379,7 @@ document.addEventListener('click',e=>{
   ({add,newroom,post,undo,backup,later:()=>{setPref('later',Date.now()+864e5);draw()},skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),differs:()=>{S.draft.differs=true;save()},public:()=>{S.draft.public=true;save()},nohours:()=>saveHours(true),hourskip:()=>afterHours(),otherhours:()=>{S.hr.other=true;draw()},
     bans:()=>openBans(),signin:()=>go('signin',{id:null}),editme:()=>setup(),more:()=>{most+=20;$('body').innerHTML=list()},installhelp:()=>go('install',{os:null,way:null}),install:async()=>{const o=offer;offer=null;await o?.prompt();draw()},
     copylink:async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);note('Link copied. Paste it in '+(isIOS?'Safari.':'Chrome.'))}catch{say(u)}},domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
-    signout:async()=>{await store.signOut();user=null;await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
+    signout:async()=>{await store.signOut();user=null;known.clear();await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug,
 back:()=>go('list',{id:null,room:null}),tools:foldTools,share,sharesite:shareSite,emergency,nownext:()=>{turn=(turn+1)%hurry.length;nowPick()},nowclose:()=>$('now').close(),clear:()=>{$('q').value='';setPref('who','any');go('list',{q:'',fil:[]})},
     cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
