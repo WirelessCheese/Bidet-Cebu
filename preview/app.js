@@ -36,7 +36,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.21.4';
+const VERSION='0.21.5';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -1011,16 +1011,27 @@ function menuBody(){
   $('menubody').innerHTML=(me1?`<button class="self" data-user="${esc(me1)}">${face(user.avatar,me1,40)}<span><b>${esc(me1)}</b><small>My profile</small></span></button>${it('editme','Edit account')}${user.admin?it('reports',`Reports (${reps.length})${reps.length?'<i class="dot"></i>':''}`)+it('bans','Blocked people'):''}`
     :late?`<p>${account0==='checking'?'One moment, getting your account…':'Your account couldn’t be reached. Check your internet and reload.'}</p>`:'<button class="go" data-act="signin">Sign in</button>')
     +'<hr>'+it('sharesite','Share Libang')+(asApp()?'':it('installhelp','Get the app'))+it('settings','Settings')+(user?.admin?it('debug','Copy debug info'):'')+(me1?it('signout','Sign out'):'')
+    +(tryout?`<div class="when">${Object.keys(CLOSES).map(k=>`<button data-close="${k}" aria-pressed="${k===closing}">${k}</button>`).join('')}</div>`:'')
     +`<div class="foot"><small id="ver">Version ${VERSION}</small><a href="privacy.html">Privacy</a><a href="credits.html">Credits</a></div>`;
 }
 // Goes back into your avatar, the same way it came out. It counts as closed right away.
 let leaving=false;
+// TRYOUT (preview only): three ways to close, to pick one by feel.
+const tryout=!!document.querySelector('meta[content=noindex]'),CLOSES={
+  A:{ms:200,ease:'cubic-bezier(.35,.1,.7,.55)',to:.1,solid:.8,text:80,land:true},
+  B:{ms:300,ease:'cubic-bezier(.35,.15,.25,1)',to:.1,solid:.9,text:70,land:true},
+  C:{ms:150,ease:'ease-out',to:.88,solid:0,text:0}};
+let closing='A';
 function shutMenu(){
   const d=$('menu'),m=$('menubody');if(!d.open||leaving)return;
   if(still.matches)return d.close();
-  leaving=true;d.classList.add('out');track();
-  const a=m.animate([{opacity:1,transform:'none'},{opacity:1,offset:.45},{opacity:0,transform:'scale(.06)'}],{duration:130,easing:'cubic-bezier(.25,.3,.6,1)',fill:'forwards'});
-  a.onfinish=()=>{d.close();a.cancel()};
+  const c=CLOSES[closing],q=$('me').getBoundingClientRect(),r=m.getBoundingClientRect(),mid=(a,b)=>(a+b)/2;leaving=true;
+  // Lands right on top of your avatar.
+  const end=`${c.land?`translate(${(mid(q.left,q.right)-mid(r.left,r.right))*c.to}px,${(mid(q.top,q.bottom)-mid(r.top,r.bottom))*c.to}px) `:''}scale(${c.to})`;d.classList.add('out');d.style.setProperty('--ms',c.ms+'ms');track();
+  // The words go first, so the box stays solid while it shrinks instead of turning into tiny text over the map.
+  const words=c.text?[...m.children].map(x=>x.animate([{opacity:1},{opacity:0}],{duration:c.text,fill:'forwards'})):[];
+  const a=m.animate([{opacity:1,transform:'none'},...(c.solid?[{opacity:1,offset:c.solid}]:[]),{opacity:0,transform:end}],{duration:c.ms,easing:c.ease,fill:'forwards'});
+  a.onfinish=()=>{d.close();a.cancel();words.forEach(w=>w.cancel());if(c.land)pop($('me'),0,1.12)};
 }
 function menu(){
   const d=$('menu'),r=$('me').getBoundingClientRect();menuBody();
@@ -1346,7 +1357,7 @@ document.addEventListener('click',e=>{taps=e.target.id==='ver'?taps+1:0;if(taps=
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
   // Picking something closes it at once, so it isn't in the way of the next page.
-  if(b.closest('#menu')){if(leaving)return;$('menu').close()}
+  if(b.closest('#menu')){if(leaving)return;if(D.close){closing=D.close;return shutMenu()}$('menu').close()}
   if(b.id==='add')return add();
   if(D.fil){S.fil=S.fil.includes(D.fil)?S.fil.filter(x=>x!==D.fil):[...S.fil,D.fil];return draw()}
   if(D.open)return open(D.open);
