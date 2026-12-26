@@ -36,7 +36,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.21.7';
+const VERSION='0.21.8';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -1013,17 +1013,20 @@ function menuBody(){
     +'<hr>'+it('sharesite','Share Libang')+(asApp()?'':it('installhelp','Get the app'))+it('settings','Settings')+(user?.admin?it('debug','Copy debug info'):'')+(me1?it('signout','Sign out'):'')
     +`<div class="foot"><small id="ver">Version ${VERSION}</small><a href="privacy.html">Privacy</a><a href="credits.html">Credits</a></div>`;
 }
-// Goes back into your avatar, the same way it came out. The real pop-up closes at once: iPhones keep the clock and
-// address bar dark for as long as one is open. What shrinks after that is only for show, and taps go right through it.
+// Goes back into your avatar, the same way it came out. It closes at once,
+// and what shrinks after that is only for show, so taps go right through it.
 let leaving=null;
+// Dims the page itself instead of using a real pop-up. Safari darkens the clock and address bar along with those, and is slow to undo it.
+const dim=on=>{$('dim').hidden=!on;document.querySelector('main').inert=on};
+const offMenu=()=>{$('menu').close();dim(false)};
 function shutMenu(){
   const d=$('menu'),m=$('menubody');if(!d.open||leaving)return;
-  if(still.matches)return d.close();
+  if(still.matches)return offMenu();
   const q=$('me').getBoundingClientRect(),r=m.getBoundingClientRect(),mid=(a,b)=>(a+b)/2;
   // Lands right on top of your avatar.
   const end=`translate(${(mid(q.left,q.right)-mid(r.left,r.right))*.1}px,${(mid(q.top,q.bottom)-mid(r.top,r.bottom))*.1}px) scale(.1)`;
   const moves=[];leaving=()=>{leaving=null;d.close();d.classList.remove('out');moves.forEach(x=>x.cancel())};
-  d.classList.add('out');d.close();d.show();document.activeElement?.blur();track();
+  d.classList.add('out');offMenu();d.show();document.activeElement?.blur();track();
   // The words go first, so the box stays solid while it shrinks instead of turning into tiny text over the map.
   moves.push(...[...m.children].map(x=>x.animate([{opacity:1},{opacity:0}],{duration:70,fill:'forwards'})));
   const a=m.animate([{opacity:1,transform:'none'},{opacity:1,offset:.9},{opacity:0,transform:end}],{duration:300,easing:'cubic-bezier(.35,.15,.25,1)',fill:'forwards'});
@@ -1034,7 +1037,7 @@ function menu(){
   const d=$('menu'),r=$('me').getBoundingClientRect();menuBody();
   d.style.top=r.bottom+10+'px';d.style.left=Math.max(12,r.right-Math.min(300,innerWidth-24))+'px';const m=$('menubody');m.style.maxHeight=innerHeight-r.bottom-24+'px';
   m.style.transformOrigin=`${r.left+r.width/2-parseFloat(d.style.left)}px ${-10-r.height/2}px`;
-  d.showModal();m.scrollTop=0;track();
+  dim(true);d.show();m.scrollTop=0;track();
   if(!still.matches)m.animate([{opacity:0,transform:'scale(.06)'},{opacity:1,offset:.3},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.2,1.25,.4,1)'});
   // Have your profile ready by the time it's tapped.
   if(user?.username)getUser(user.username).catch(()=>{});
@@ -1134,9 +1137,9 @@ ${whyThis(o)}
 }
 $('ranks').addEventListener('close',()=>track());
 $('menu').addEventListener('close',()=>track());
-$('menu').addEventListener('cancel',e=>{e.preventDefault();shutMenu()});
-$('menu').addEventListener('click',e=>{if(e.target===$('menu'))shutMenu()});
-addEventListener('resize',()=>$('menu').open&&$('menu').close());
+addEventListener('keydown',e=>{if(e.key==='Escape')shutMenu()});
+$('dim').addEventListener('click',shutMenu);
+addEventListener('resize',()=>$('menu').open&&!leaving&&offMenu());
 $('ranks').addEventListener('click',e=>{if(e.target===$('ranks'))$('ranks').close()});
 $('now').addEventListener('close',()=>{ask1++;track();if(S.view==='list')fresh()});
 async function share(){
@@ -1354,7 +1357,7 @@ document.addEventListener('click',e=>{taps=e.target.id==='ver'?taps+1:0;if(taps=
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
   // Picking something closes it at once, so it isn't in the way of the next page.
-  if(b.closest('#menu')){if(leaving)return;$('menu').close()}
+  if(b.closest('#menu')){if(leaving)return;offMenu()}
   if(b.id==='add')return add();
   if(D.fil){S.fil=S.fil.includes(D.fil)?S.fil.filter(x=>x!==D.fil):[...S.fil,D.fil];return draw()}
   if(D.open)return open(D.open);
