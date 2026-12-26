@@ -36,7 +36,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.20.2';
+const VERSION='0.21.0';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -479,6 +479,8 @@ $('chips').addEventListener('wheel',e=>{
 for(const[id,d]of[['chipl',-1],['chipr',1]])$(id).addEventListener('click',()=>$('chips').scrollBy({left:d*$('chips').clientWidth*.65,behavior:still.matches?'auto':'smooth'}));
 const cam='<svg class="cam" width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="Has photos"><path fill="currentColor" fill-rule="evenodd" d="M8 5l1.5-2h5L16 5h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm4 3a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>';
 const TYPE1={Men:'Men’s',Women:'Women’s','All-gender':'Unisex',PWD:'PWD'};
+// Long lists show 20 places at a time. The map still has them all.
+let most=20;
 function list(){
   const a=shown();
   if(!ready)return'<p><small>Loading CRs…</small></p>';
@@ -486,7 +488,7 @@ function list(){
   if(!a.length)return`<div class="empty"><h2>Nothing matches</h2><p>Try a different search or turn off a filter.</p><button data-act="clear">Clear filters</button></div>`;
   // Places with the same name also show where the CR is, so people can tell them apart.
   const named={};for(const s of spots){const n=plain(s.name);named[n]=(named[n]||0)+1}
-  return a.map(s=>{const t=sum(s),spot=named[plain(s.name)]>1?inSpot(s.id).map(m=>m.place).find(Boolean):'';return`<button class="row" data-open="${esc(s.id)}"><span class="sc" style="--c:${col(t)}">${num(t.score)}</span><span class="grow"><b>${esc(s.name)}</b><small>${dry(t)}${esc([far(meters(s.lat,s.lng)),t.n>1?t.n+' CRs':washes(t),t.n===1&&who0()!=='any'&&(TYPE1[t.all[0].type]||'Type not sure'),openNow(s)===false&&'Closed now',areaOf(s)].filter(Boolean).join(' · '))}</small>${spot?`<small class="spotat">${esc(spot)}</small>`:''}</span>${t.pics?cam:''}</button>`}).join('');
+  return a.slice(0,most).map(s=>{const t=sum(s),spot=named[plain(s.name)]>1?inSpot(s.id).map(m=>m.place).find(Boolean):'';return`<button class="row" data-open="${esc(s.id)}"><span class="sc" style="--c:${col(t)}">${num(t.score)}</span><span class="grow"><b>${esc(s.name)}</b><small>${dry(t)}${esc([far(meters(s.lat,s.lng)),t.n>1?t.n+' CRs':washes(t),t.n===1&&who0()!=='any'&&(TYPE1[t.all[0].type]||'Type not sure'),openNow(s)===false&&'Closed now',areaOf(s)].filter(Boolean).join(' · '))}</small>${spot?`<small class="spotat">${esc(spot)}</small>`:''}</span>${t.pics?cam:''}</button>`}).join('')+(a.length>most?`<button class="wide" data-act="more">Show more (${a.length-most} left)</button>`:'');
 }
 const flag='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1h1.6v1H13l-2 3.5L13 9H4.6v6H3z"/></svg>';
 const badge=t=>`<span class="sc" style="--c:${col(t)}">${num(t.score)}</span>`;
@@ -935,7 +937,7 @@ ${first?'<small>This shows on your ratings. You can still post any rating as ano
 <fieldset><legend>Avatar</legend><div class="pick">${Object.keys(PICS).map(x=>`<label title="${PICNAME[x]}"><input type="radio" name="pic" id="pic-${x}" value="${x}" aria-label="${PICNAME[x]}"${x===k?' checked':''}>${face(x+'-'+c,p.username,44)}</label>`).join('')}</div></fieldset>
 <fieldset><legend>Color</legend><div class="pick">${TINT.map((t,i)=>`<label><input type="radio" name="tint" id="tint-${i}" value="${i}" aria-label="Color ${i+1}"${i==c?' checked':''}><span class="tint" style="background:${t}"></span></label>`).join('')}</div></fieldset>
 <div class="acts" style="margin:0"><button class="go" id="psave">${first?'Continue':'Save changes'}</button>${first?'':'<button type="button" data-act="back">Back</button>'}</div></form>
-<div class="acts" style="border-top:1px solid var(--line);padding-top:16px">${user?.admin?`<button class="${reps.length?'go':''}" data-act="reports">Reports (${reps.length})</button><button data-act="bans">Blocked people</button>`:''}${first?'':`<button data-user="${esc(user.username)}">View my profile</button>`}<button data-act="settings">Settings</button><button data-act="signout">Sign out</button>${first?'':ask('me','','Delete my account','Yes, delete my account and ratings')}</div>
+<div class="acts" style="border-top:1px solid var(--line);padding-top:16px">${first?'<button data-act="signout">Sign out</button>':''}${first?'':ask('me','','Delete my account','Yes, delete my account and ratings')}</div>
 ${user?.admin?'<p>You’re an admin. You can edit, merge or delete anything from its page. Tap a username to manage Trusted.</p><div class="card"><b>Backups</b><p>'+(kept?(kept.saved_at?'Last download: '+day(kept.saved_at):'No download yet')+'<br>'+(+kept.copies?'Automatic copies: '+kept.copies+', newest '+day(kept.latest):'No automatic copies yet'):'')+'</p><div class="acts"><button data-act="backup">Download backup</button><label class="btn"><input type="file" id="zipfile" accept=".zip,application/zip">Put photos back</label></div></div><p><small>The download has every place, CR, rating, report and photo, but no emails. It shows who wrote anonymous ratings, so keep it private.</small></p>':''}`;
 }
 function place(){return`<h2 class="t">${S.mv?'Move '+esc(spots.find(x=>x.id===S.mv)?.name):'Put the pin on the CR'}</h2><p style="margin:0 0 12px">Move the map under the pin, or let your phone find you.</p>
@@ -971,8 +973,8 @@ const signedBefore=()=>{try{return Object.keys(localStorage).some(k=>/^sb-.+-aut
 const lastFace=()=>{try{return JSON.parse(pref('me','null'))}catch{return null}};
 function meButton(){
   const b=$('me'),hold=account0!=='ready'&&signedBefore(),who=user?.username?user:hold?lastFace():null;
-  b.innerHTML=who?face(who.avatar,who.username,34)+(reps.length?'<i class="dot"></i>':''):hold?'<i class="blank"></i>':'Sign in';
-  b.className=who||hold?'pic':'';b.setAttribute('aria-label',who||hold?'Your account':'Sign in');
+  b.innerHTML=who?face(who.avatar,who.username,34)+(reps.length?'<i class="dot"></i>':''):hold?'<i class="blank"></i>':G.lines;
+  b.className=who||hold?'pic':'pic bare';b.setAttribute('aria-label',reps.length&&who?'Menu, new reports':'Menu');if($('menu').open)menuBody();
 }
 // True if it's too early to say whether they're signed in. What they tapped is remembered and carried out after.
 function tooSoon(then){
@@ -980,11 +982,23 @@ function tooSoon(then){
   if(account0==='checking'){waiting=then;say('One moment, getting your account…')}else say('Your account couldn’t be reached. Check your internet and reload.');
   return true;
 }
-const foot=()=>`<div class="foot"><button data-act="sharesite">${G.share} Share Libang</button>${asApp()?'':'<button data-act="installhelp">Get the app</button>'}<button data-act="settings">Settings</button>${user?.admin?'<button data-act="debug">Copy debug info</button>':''}<small id="ver">Version ${VERSION}</small><a href="privacy.html">Privacy</a><a href="credits.html">Credits</a></div>`;
+/* the menu behind your avatar, so nothing useful sits under a long list */
+function menuBody(){
+  const it=(act,t)=>`<button data-act="${act}">${t}</button>`,me1=user?.username,late=!user&&account0!=='ready'&&signedBefore();
+  $('menubody').innerHTML=(me1?`<button class="self" data-user="${esc(me1)}">${face(user.avatar,me1,40)}<span><b>${esc(me1)}</b><small>My profile</small></span></button>${it('editme','Edit account')}${user.admin?it('reports',`Reports (${reps.length})${reps.length?'<i class="dot"></i>':''}`)+it('bans','Blocked people'):''}`
+    :late?`<p>${account0==='checking'?'One moment, getting your account…':'Your account couldn’t be reached. Check your internet and reload.'}</p>`:'<button class="go" data-act="signin">Sign in</button>')
+    +'<hr>'+it('sharesite','Share Libang')+(asApp()?'':it('installhelp','Get the app'))+it('settings','Settings')+(user?.admin?it('debug','Copy debug info'):'')+(me1?it('signout','Sign out'):'')
+    +`<div class="foot"><small id="ver">Version ${VERSION}</small><a href="privacy.html">Privacy</a><a href="credits.html">Credits</a></div>`;
+}
+function menu(){
+  const d=$('menu'),r=$('me').getBoundingClientRect();menuBody();
+  d.style.top=r.bottom+10+'px';d.style.left=Math.max(12,r.right-Math.min(300,innerWidth-24))+'px';d.style.maxHeight=innerHeight-r.bottom-24+'px';
+  d.showModal();d.scrollTop=0;track();
+}
 function draw(){
   const v=S.view;document.body.dataset.view=v;document.body.classList.toggle('placing',v==='place');document.body.classList.toggle('rating',!['list','detail','room','place'].includes(v));
   $('tools').hidden=v!=='list'||!spots.length;$('add').hidden=!['list','detail','room'].includes(v);$('me').hidden=$('add').hidden;meButton();$('aim').toggleAttribute('hidden',v!=='place');$('where').hidden=true;$('find').hidden=v==='place';$('sos').hidden=v!=='list'||!spots.length;$('sosman').innerHTML=sign(who0()==='any'?'Men':who0(),24);
-  chips();$('body').innerHTML=(v==='list'&&ready?nag()+(S.q||S.fil.length?'':todo()):'')+{list,detail,room,place,pick,same,home,hours,form,person,photo,report,reports,bans,edit,merge,settings,install,signin,account}[v]()+(v==='list'?foot():'');drawPins();drawLaters();
+  chips();$('body').innerHTML=(v==='list'&&ready?nag()+(S.q||S.fil.length?'':todo()):'')+{list,detail,room,place,pick,same,home,hours,form,person,photo,report,reports,bans,edit,merge,settings,install,signin,account}[v]();drawPins();drawLaters();
   // The way back sits beside the handle, outside the part that scrolls.
   const old=$('body').firstElementChild,up=$('up'),has=old?.matches('button')&&/^Back/.test(old.textContent);
   for(const x of Object.keys(up.dataset))delete up.dataset[x];
@@ -994,7 +1008,7 @@ function draw(){
 const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,tools:false,...o,view:v};if(o?.draft)started=JSON.stringify(o.draft);say('');draw();$('panel').scrollTop=0;enter();track();if(v==='detail'||v==='room')lookNear()};
 /* The phone's own Back button. The browser keeps one step for each level: list, place, CR, and anything opened on top. */
 let base={v:'list'},deep=history.state?.d||0,moving1=false,queued=false,started='',warned=0;
-const levels=()=>{const a=[{v:'list'}];if(base.v!=='list')a.push({v:'detail',id:base.id});if(base.v==='room')a.push({v:'room',id:base.id,room:base.room});if(!['list','detail','room'].includes(S.view))a.push({v:'other'});else if($('now').open||$('ranks').open)a.push({v:'other'});return a};
+const levels=()=>{const a=[{v:'list'}];if(base.v!=='list')a.push({v:'detail',id:base.id});if(base.v==='room')a.push({v:'room',id:base.id,room:base.room});if(!['list','detail','room'].includes(S.view))a.push({v:'other'});else if($('now').open||$('ranks').open||$('menu').open)a.push({v:'other'});return a};
 const linkTo=x=>location.pathname+location.search+(x?.v==='detail'?'#place='+x.id:x?.v==='room'?'#cr='+x.room:'');
 function track(){
   if(['list','detail','room'].includes(S.view))base={v:S.view,id:S.id,room:S.room};
@@ -1012,6 +1026,7 @@ addEventListener('popstate',e=>{
   if(!e.state&&followLink())return;
   deep=e.state?.d||0;if(moving1){moving1=false;return record()}
   if($('big').open){$('big').close();return record()}
+  if($('menu').open)return $('menu').close();
   if($('ranks').open)return $('ranks').close();
   if($('now').open)return $('now').close();
   if(busy)return record();
@@ -1074,6 +1089,9 @@ ${whyThis(o)}
 <div class="stack"><a class="btn${shut?'':' go'}" href="${G_MAPS}dir/?api=1&destination=${+s.lat},${+s.lng}${d<1500?'&travelmode=walking':''}" target="_blank" rel="noopener" data-went="${esc(s.id)}">${shut?'Go there anyway':'Take me there!'}</a>${d>1500?elsewhere:''}${hurry.length>1?`<button data-act="nownext">${turn+1<hurry.length?'Show another one':'Back to the first one'}</button>`:''}<button class="quiet" data-nowopen="${esc(s.id)}">See details</button></div>`);
 }
 $('ranks').addEventListener('close',()=>track());
+$('menu').addEventListener('close',()=>track());
+$('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').close()});
+addEventListener('resize',()=>$('menu').open&&$('menu').close());
 $('ranks').addEventListener('click',e=>{if(e.target===$('ranks'))$('ranks').close()});
 $('now').addEventListener('close',()=>{ask1++;track();if(S.view==='list')fresh()});
 async function share(){
@@ -1287,9 +1305,10 @@ const debug=async()=>{const t=['Libang '+VERSION,'Account: '+(user?.username?'si
       try{await navigator.clipboard.writeText(t);note('Debug info copied. Paste it with what went wrong.')}catch{say(t)}};
 // Only admins see the button. Anyone else can tap the version number five times if we need their details.
 let taps=0;
-document.addEventListener('click',e=>{taps=e.target.id==='ver'?taps+1:0;if(taps===5){taps=0;debug()}});
+document.addEventListener('click',e=>{taps=e.target.id==='ver'?taps+1:0;if(taps===5){taps=0;$('menu').close();debug()}});
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+  if(b.closest('#menu'))$('menu').close();
   if(b.id==='add')return add();
   if(D.fil){S.fil=S.fil.includes(D.fil)?S.fil.filter(x=>x!==D.fil):[...S.fil,D.fil];return draw()}
   if(D.open)return open(D.open);
@@ -1327,12 +1346,12 @@ document.addEventListener('click',e=>{
   if(D.sure){const y=$('panel').scrollTop;S.sure=D.sure;draw();$('panel').scrollTop=y;return}
   if(b.id==='msgx')return hush();
   if(D.nowopen){$('now').close();return open(D.nowopen)}
-  if(b.id==='me')return tooSoon(()=>user?setup():go('signin',{id:null}))?undefined:user?setup():go('signin',{id:null});
+  if(b.id==='me')return user&&!user.username?setup():menu();
   if(D.name)return pickName(+D.name);
   if(D.go){const m=MARKS[D.go];return glide([m[1],m[2]],16)}
   if(b.id==='find')return locate();
   ({add,newroom,post,undo,backup,later:()=>{setPref('later',Date.now()+864e5);draw()},skip:()=>openRoom(S.room),settings:()=>go('settings'),reports:()=>go('reports',{id:null,room:null}),differs:()=>{S.draft.differs=true;save()},public:()=>{S.draft.public=true;save()},nohours:()=>saveHours(true),hourskip:()=>afterHours(),otherhours:()=>{S.hr.other=true;draw()},
-    bans:()=>openBans(),installhelp:()=>go('install',{os:null,way:null}),install:async()=>{const o=offer;offer=null;await o?.prompt();draw()},
+    bans:()=>openBans(),signin:()=>go('signin',{id:null}),editme:()=>setup(),more:()=>{most+=20;$('body').innerHTML=list()},installhelp:()=>go('install',{os:null,way:null}),install:async()=>{const o=offer;offer=null;await o?.prompt();draw()},
     copylink:async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);note('Link copied. Paste it in '+(isIOS?'Safari.':'Chrome.'))}catch{say(u)}},domerge:()=>{const g=S.mg;act(()=>store.merge(g.kind,g.id,g.to),()=>{g.kind==='spot'?open(g.to):openRoom(g.to);say('Merged.')},'merge')},
     signout:async()=>{await store.signOut();user=null;await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug,
@@ -1356,8 +1375,8 @@ for(const k of['contextmenu','dragstart'])document.addEventListener(k,e=>{if(e.t
 document.addEventListener('submit',e=>{e.preventDefault();({hform:saveHours,pform:saveProfile,eform:saveEdit,rform:sendReport,form:save})[e.target.id]?.()});
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.id==='q'){S.q=t.value;$('body').innerHTML=list()+foot();drawPins();return}
-  if(t.id==='who'){setPref('who',t.value);$('body').innerHTML=list()+foot();chips();drawPins();$('who').focus();return}
+  if(t.id==='q'){S.q=t.value;$('body').innerHTML=list();drawPins();return}
+  if(t.id==='who'){setPref('who',t.value);$('body').innerHTML=list();chips();drawPins();$('who').focus();return}
   if(t.id==='xy'){const m=t.value.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);if(m){onMap(+m[1],+m[2])?(say(''),glide([+m[1],+m[2]],18)):say('Those coordinates don’t look right.')}return}
   if(t.name==='showrank'){const on=t.value==='yes';user.hide_rank=!on;store.showRank(on).then(refresh).catch(e=>{user.hide_rank=on;oops('rank',e);if(S.view==='settings')draw();say(why(e))});return}
   if(t.name?.startsWith('set-')){setPref(t.name.slice(4),t.value);theme();return}
