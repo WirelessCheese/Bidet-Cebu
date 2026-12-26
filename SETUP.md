@@ -53,7 +53,7 @@ The publishable key is meant to be public, because the rules in the database pro
 
 ## Reporting a bug
 
-As an admin, tap **Copy debug info** at the bottom of the list. Paste it to Claude with what you did, what you expected and what happened.
+As an admin, tap your avatar, then **Copy debug info**. Paste it to Claude with what you did, what you expected and what happened.
 
 ## The files
 
