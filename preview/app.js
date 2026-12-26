@@ -7,7 +7,11 @@ const ACCESS={free:'Free for anyone',customer:'Customers only',paid:'Pay to use'
 // Three quick choices, which people can skip. They count toward the score like the ones below.
 const QUICK=[['flush','Does it flush?','Flush',{5:'Good',3:'Weak',1:'Broken'}],['sink','Sink water?','Sink water',{5:'Good',3:'Weak',1:'None'}]];
 const RATE=[['pressure','Bidet pressure','Trickle','Power wash'],['clean','Cleanliness','Avoid','Spotless'],['cond','Bidet condition','Broken or leaking','Like new']];
-const TICK=[['tissue','Tissue'],['soap','Soap'],['sanitizer','Hand sanitizer'],['napkin','Sanitary napkins'],['lock','Door locks'],['pwd','PWD friendly']];
+const TICK=[['soap','Soap'],['sanitizer','Hand sanitizer'],['napkin','Sanitary napkins'],['lock','Door locks'],['pwd','PWD friendly']];
+// Where the tissue is. Saved as two answers: tissue (in the stall) and tissueout (outside it).
+const PAPER={1:'In the stall',2:'Outside the stall',3:'None'};
+// Older ratings only had one Tissue tick, so 4 is "ticked, but not where" and 5 is "not ticked", which often meant it was outside.
+const paperOf=h=>h?.tissueout?2:h?.tissue===true?(h.tissueout===false?1:4):h?.tissue===false?(h.tissueout===false?3:5):null;
 // Only asked where it makes sense.
 const asks=(k,type)=>k==='napkin'?['Women','All-gender','PWD'].includes(type):k==='pwd'?type!=='PWD':true;
 const WHO={any:'Any CR',Women:'Women’s',Men:'Men’s','All-gender':'Unisex'};
@@ -32,7 +36,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.19.1';
+const VERSION='0.20.0';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -63,11 +67,18 @@ const hosed=k=>k==='spray'||k==='built';
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 // What most people saw there. The newest rating decides a tie, and people who skipped the question don't count.
 const have=r=>Object.fromEntries(TICK.map(([k])=>{const v=r.map(x=>x.has?.[k]).filter(x=>x!=null),y=v.filter(Boolean).length;return[k,v.length?y*2===v.length?v[0]:y*2>v.length:null]}).filter(x=>x[1]!=null));
+// Clear answers count before the older ones. The most common wins, and the newest decides a tie.
+function paper(r){
+  const v=r.map(x=>paperOf(x.has)).filter(Boolean),w=v.some(n=>n<4)?v.filter(n=>n<4):v,n=k=>w.filter(y=>y===k).length;
+  return w.reduce((a,b)=>n(b)>n(a)?b:a,w[0]??null);
+}
+// A heads-up to read before going in.
+const paperTip=t=>t.paper===2?'<b>Tissue is outside the stall.</b> Grab some before you go in.':t.paper===5?'<b>No tissue in the stall.</b> Look for some before you go in.':t.paper===3?(t.kind==='none'?'<b>No tissue and no bidet.</b> Bring your own tissue.':'<b>No tissue here.</b>'):'';
 // Scores for one CR.
 function stat(m){
   const r=m.r||revs.filter(x=>x.room===m.id).sort((a,b)=>b.at-a.at),last=r[0]||{};
   const f=k=>avg(r.map(x=>x[k]).filter(Number.isFinite));
-  return {r,type:m.type,have:have(r),layout:m.layout,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),flush:f('flush'),sink:f('sink'),jammed:r.find(x=>x.flush)?.flush===1,pics:pics.filter(p=>p.room===m.id).length,
+  return {r,type:m.type,have:have(r),paper:paper(r),layout:m.layout,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),flush:f('flush'),sink:f('sink'),jammed:r.find(x=>x.flush)?.flush===1,pics:pics.filter(p=>p.room===m.id).length,
     score:avg(r.map(x=>avg([...RATE,...QUICK].map(k=>x[k[0]]).filter(Number.isFinite))).filter(Number.isFinite))};
 }
 // Which CRs count for the choice in the first filter. Unisex ones are open to everyone, and unclear ones stay in.
@@ -473,7 +484,9 @@ function list(){
   if(!ready)return'<p><small>Loading CRs…</small></p>';
   if(!spots.length)return`<div class="empty"><h2>No CRs marked yet</h2><p>Be the first. Pick a CR you know, drop a pin on it, then rate the water pressure and how clean it is.</p><button class="go" data-act="add">Mark the first one</button></div>`;
   if(!a.length)return`<div class="empty"><h2>Nothing matches</h2><p>Try a different search or turn off a filter.</p><button data-act="clear">Clear filters</button></div>`;
-  return a.map(s=>{const t=sum(s);return`<button class="row" data-open="${esc(s.id)}"><span class="sc" style="--c:${col(t)}">${num(t.score)}</span><span class="grow"><b>${esc(s.name)}</b><small>${dry(t)}${esc([far(meters(s.lat,s.lng)),t.n>1?t.n+' CRs':washes(t),t.n===1&&who0()!=='any'&&(TYPE1[t.all[0].type]||'Type not sure'),openNow(s)===false&&'Closed now',areaOf(s)].filter(Boolean).join(' · '))}</small></span>${t.pics?cam:''}</button>`}).join('');
+  // Places with the same name also show where the CR is, so people can tell them apart.
+  const named={};for(const s of spots){const n=plain(s.name);named[n]=(named[n]||0)+1}
+  return a.map(s=>{const t=sum(s),spot=named[plain(s.name)]>1?inSpot(s.id).map(m=>m.place).find(Boolean):'';return`<button class="row" data-open="${esc(s.id)}"><span class="sc" style="--c:${col(t)}">${num(t.score)}</span><span class="grow"><b>${esc(s.name)}</b><small>${dry(t)}${esc([far(meters(s.lat,s.lng)),t.n>1?t.n+' CRs':washes(t),t.n===1&&who0()!=='any'&&(TYPE1[t.all[0].type]||'Type not sure'),openNow(s)===false&&'Closed now',areaOf(s)].filter(Boolean).join(' · '))}</small>${spot?`<small class="spotat">${esc(spot)}</small>`:''}</span>${t.pics?cam:''}</button>`}).join('');
 }
 const flag='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1h1.6v1H13l-2 3.5L13 9H4.6v6H3z"/></svg>';
 const badge=t=>`<span class="sc" style="--c:${col(t)}">${num(t.score)}</span>`;
@@ -611,8 +624,8 @@ ${user?.admin&&p.badge!=='admin'?`<div class="card" style="margin-top:12px"><b>T
 }
 // PWD friendly only shows when someone says so. "Not seen" would read oddly for it.
 function got(t){
-  const names=v=>TICK.filter(([k])=>t.have[k]===v&&asks(k,t.type)&&(v||k!=='pwd')).map(([,n],i)=>i&&!/^PWD/.test(n)?n.toLowerCase():n).join(', '),yes=names(true),no=names(false);
-  return`<div class="got">${yes||no?(yes?`<p><b>Has:</b> ${yes}</p>`:'')+(no?`<p class="no"><b>Not seen:</b> ${no}</p>`:''):'<small>No one has said what’s here yet.</small>'}</div>`;
+  const names=v=>TICK.filter(([k])=>t.have[k]===v&&asks(k,t.type)&&(v||k!=='pwd')).map(([,n],i)=>i&&!/^PWD/.test(n)?n.toLowerCase():n).join(', '),yes=[t.paper===1?'Tissue in the stall':t.paper===4?'Tissue':'',names(true)].filter(Boolean).map((n,i)=>i&&!/^PWD/.test(n)?n[0].toLowerCase()+n.slice(1):n).join(', '),no=names(false);
+  return`<div class="got">${yes||no||t.paper?(yes?`<p><b>Has:</b> ${yes}</p>`:'')+(no?`<p class="no"><b>Not seen:</b> ${no}</p>`:''):'<small>No one has said what’s here yet.</small>'}</div>`;
 }
 const ago=t=>{const d=Math.floor((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/864e5+.01);return d<1?'today':d<2?'yesterday':d<14?d+' days ago':d<60?Math.floor(d/7)+' weeks ago':d<730?Math.floor(d/30.4)+' months ago':Math.floor(d/365)+' years ago'};
 // The last time someone rated it or said it's still true. People who rated it this week aren't asked.
@@ -625,7 +638,7 @@ const quickOf=n=>n>=4?5:n>=2?3:1;
 function roomBody(m,titled){
   const t=stat(m),mine=t.r.find(x=>x.mine),id=esc(m.id),others=[...revs,...pics].filter(p=>p.room===m.id);
   const fact=[KIND[t.kind],ACCESS[t.access]&&ACCESS[t.access]+(t.access==='paid'&&t.fee?' (₱'+t.fee+')':'')].filter(Boolean).join(' · ');
-  return`${titled?'':`<h3>${sign(m.type)}${esc(roomName(m))}</h3>`}${labels(m).length?`<p class="labs">${labels(m).map(x=>`<span>${x}</span>`).join('')}</p>`:''}<p>${esc(fact)}</p>
+  return`${titled?'':`<h3>${sign(m.type)}${esc(roomName(m))}</h3>`}${labels(m).length?`<p class="labs">${labels(m).map(x=>`<span>${x}</span>`).join('')}</p>`:''}<p>${esc(fact)}</p>${paperTip(t)?`<p class="tip">${paperTip(t)}</p>`:''}
 ${RATE.map(([k,n])=>t[k]==null?'':`<div class="bar"><span>${n}</span><i style="--w:${t[k]*20}%"></i><b>${num(t[k])}</b></div>`).join('')}
 ${QUICK.some(([k])=>t[k]!=null)?`<p class="quick">${QUICK.filter(([k])=>t[k]!=null).map(([k,,n,o])=>`<span>${n}: <b${t[k]<2?' class="isshut"':''}>${o[quickOf(t[k])].toLowerCase()}</b></span>`).join('')}</p>`:''}
 ${got(t)}
@@ -852,9 +865,9 @@ function edit(){
 const whereIn=(p,place,type)=>`<label class="f">Where is the CR? (optional)<input type="text" id="${p}place" maxlength="140" value="${esc(place)}" placeholder="3rd floor, beside the food court"></label>
 <fieldset><legend>Which CR did you use?</legend><div class="seg signs">${Object.entries(TYPE).map(([v,n])=>`<label><input type="radio" name="${p}type" id="${p}type-${v||'none'}" value="${v}"${type===v?' checked':''}>${sign(v,38)}<span>${n}</span></label>`).join('')}</div><div class="ends"><span>Men’s and women’s are separate? Pick only the one you used. The other can be added as its own CR.</span></div></fieldset>`;
 const typeOf=d=>d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type;
-const gotIn=d=>`<fieldset id="gotbox"><legend>Tap everything it has (optional)</legend><div class="tick has">${TICK.map(([k,n])=>`<label${asks(k,typeOf(d))?'':' hidden'}><input type="checkbox" name="has" id="has-${k}" value="${k}"${d.got.includes(k)?' checked':''}>${n}</label>`).join('')}<label><input type="checkbox" name="has" id="has-none" value="none"${d.got.includes('none')?' checked':''}>None of these</label></div></fieldset>`;
+const gotIn=d=>`<fieldset><legend>Where’s the tissue? (optional)</legend><div class="seg quickseg">${Object.entries(PAPER).slice(0,3).map(([v,n])=>`<label><input type="radio" name="paper" id="paper-${v}" value="${v}"${d.paper===+v?' checked':''}>${n}</label>`).join('')}</div></fieldset><fieldset id="gotbox"><legend>Tap everything it has (optional)</legend><div class="tick has">${TICK.map(([k,n])=>`<label${asks(k,typeOf(d))?'':' hidden'}><input type="checkbox" name="has" id="has-${k}" value="${k}"${d.got.includes(k)?' checked':''}>${n}</label>`).join('')}<label><input type="checkbox" name="has" id="has-none" value="none"${d.got.includes('none')?' checked':''}>None of these</label></div></fieldset>`;
 // Remembers "looked, but saw nothing" separately from "skipped it".
-const gotFrom=has=>{if(!has)return[];const a=TICK.map(k=>k[0]).filter(k=>has[k]);return a.length?a:['none']};
+const gotFrom=has=>{if(!has)return[];const a=TICK.map(k=>k[0]).filter(k=>has[k]);return a.length?a:TICK.some(([k])=>has[k]===false)?['none']:[]};
 const radios=(name,o,on)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${name}" id="${name}-${v||'none'}" value="${v}"${on===v?' checked':''}>${n}</label>`).join('');
 const layoutIn=(p,type,layout,urinals,known)=>`${known?'':`<fieldset><legend>Private or shared? (optional)</legend><div class="seg">${radios(p+'layout',{...LAYOUT,private:'Private'},layout)}</div><div class="ends"><span>Private is one person at a time. Shared has several cubicles.</span></div></fieldset>`}
 <fieldset id="ubox"${canUrinal(type,layout)?'':' hidden'}><legend>Are there urinals? (optional)</legend><div class="seg">${radios(p+'urinals',YESNO,urinals)}</div></fieldset>`;
@@ -889,6 +902,7 @@ const HOW={
   iphone:['iPhone',[['Safari',[`Tap ${G.page} at the left of the address bar. On some iPhones it’s ${G.dots} instead.`,`Tap ${G.share} <b>Share</b>. Older iPhones show this button right away, so start here.`,`Tap ${G.more} <b>View More</b>, or scroll down if you don’t see it.`,`Tap ${G.plus} <b>Add to Home Screen</b>.`,'Leave <b>Open as Web App</b> on, then tap <b>Add</b>.']],
     ['Chrome',[`Tap ${G.share} in the address bar.`,`Tap ${G.more} <b>View More</b> or scroll down.`,`Tap ${G.plus} <b>Add to Home Screen</b>, then <b>Add</b>.`]]],'The app starts signed out, even if you’re signed in on Safari. Sign in once inside it.'],
   android:['Android',[['Chrome',[`Tap ${G.vdots} at the top right.`,'Tap <b>Add to Home screen</b>.','Tap <b>Install</b>.']],
+    ['Brave',[`Tap ${G.vdots}.`,'Tap <b>Install and create shortcut</b>.','Tap <b>Install</b>.','Tap <b>Add to home screen</b>.']],
     ['Samsung Internet',[`Tap ${G.down} in the address bar, then <b>Install</b>.`,`No icon there? Tap ${G.lines} at the bottom right, then <b>Add page to</b>, then <b>Home screen</b>.`]],
     ['Other browsers',[`Open the menu and look for <b>Install</b>, <b>Add to Home screen</b> or <b>Add to</b>. This includes Huawei Browser, Opera and Firefox.`,'Not there? Open Libang in Chrome.']]],''],
   computer:['Computer',[['Chrome or Edge, on Windows, Mac or Chromebook',[`Click ${G.down} <b>Install</b> at the right end of the address bar.`,'Click <b>Install</b> again to confirm.']],
@@ -1052,6 +1066,7 @@ function nowPick(){
   nowShow(`${dancer()}<h2>${title}</h2>
 <div class="card near">${badge(t)}<div><b>${esc(s.name)}</b><small>${sign(m.type,16)}${esc(roomName(m))}</small><small>${dry(t)}${esc([far(d).replace(' away',''),d<3000&&'about '+walk+' min walk',ACCESS[t.access],shut?'Closed now':holiday(s)&&s.closes!==1440?'':openNow(s)&&'Open now'].filter(Boolean).join(' · '))}</small></div></div>
 ${shut?`<p>It ${holiday(s)?'usually ':''}opens at ${hm(s.opens)}${holiday(s)?', but holiday hours may be different':''}.</p>`:holiday(s)&&s.opens!=null&&!(s.opens===0&&s.closes===1440)?'<p><b>It’s a holiday,</b> so it may close early.</p>':''}
+${paperTip(t)?`<p class="tip">${paperTip(t)}</p>`:''}
 ${whyThis(o)}
 <div class="stack"><a class="btn${shut?'':' go'}" href="${G_MAPS}dir/?api=1&destination=${+s.lat},${+s.lng}${d<1500?'&travelmode=walking':''}" target="_blank" rel="noopener" data-went="${esc(s.id)}">${shut?'Go there anyway':'Take me there!'}</a>${d>1500?elsewhere:''}${hurry.length>1?`<button data-act="nownext">${turn+1<hurry.length?'Show another one':'Back to the first one'}</button>`:''}<button class="quiet" data-nowopen="${esc(s.id)}">See details</button></div>`);
 }
@@ -1096,11 +1111,11 @@ const add=()=>{if(gate({act:'add'})){best=picked=null;go('place',{id:null,room:n
   if(watch!=null)locate();else navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted'&&S.view==='place')locate()}).catch(()=>{})}};
 function rate(id){
   if(!gate({act:'rate',id}))return;const m=rooms.find(x=>x.id===id),r=revs.find(x=>x.room===id&&x.mine);
-  go('form',{id:m.spot,room:id,draft:{...blank,...r,got:gotFrom(r?.has),fee:r?.fee??'',room:id,spot:m.spot}});quietCheck(m.spot);
+  go('form',{id:m.spot,room:id,draft:{...blank,...r,got:gotFrom(r?.has),paper:paperOf(r?.has)<4?paperOf(r?.has):null,had:r?.has??null,fee:r?.fee??'',room:id,spot:m.spot}});quietCheck(m.spot);
 }
 const newroom=()=>{const id=S.id;if(gate({act:'newroom',id}))go('form',{room:null,draft:{...blank,spot:id,newRoom:true}}),quietCheck(id)};
 const addPhoto=id=>{if(gate({act:'open',id})){getJudge().catch(()=>{});getFinder().catch(()=>{});allowed().then(ok=>ok&&askWhere()).catch(()=>{});go('photo',{id:rooms.find(m=>m.id===id).spot,room:id,after:false})}};
-const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,flush:null,sink:null,access:'free',fee:'',text:'',anon:false,got:[]};
+const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,flush:null,sink:null,paper:null,had:null,access:'free',fee:'',text:'',anon:false,got:[]};
 function why(e){
   const m=String(e?.message||e);
   if(/fetch|network|load failed|timed? ?out|abort/i.test(m))return'That didn’t save. Check your internet and try again.';
@@ -1135,7 +1150,10 @@ async function save(){
   if(d.access==='paid'&&+d.fee>0)r.fee=+d.fee;
   const asked=TICK.map(k=>k[0]).filter(k=>asks(k,typeOf(d))),saw=asked.filter(k=>d.got.includes(k));
   r.has=saw.length||d.got.includes('none')?Object.fromEntries(asked.map(k=>[k,saw.includes(k)])):null;
-  for(const k of['soap','tissue','lock','pwd'])r[k]=saw.includes(k);
+  // Skipping it keeps an older answer, unless it was a clear one that they just turned off.
+  const tis=d.paper?{tissue:d.paper===1,tissueout:d.paper===2}:paperOf(d.had)>3?{tissue:d.had.tissue}:null;
+  if(tis)r.has={...r.has,...tis};
+  for(const k of['soap','lock','pwd'])r[k]=saw.includes(k);r.tissue=!!tis?.tissue;
   const at0=d.isNew?d:spots.find(x=>x.id===d.spot);r.near=!!(d.near||(at0&&(closeTo(at0)||wasAt(at0.id))));const had=user?.points;
   r.layout=d.layout||'';r.urinals=bool(d.urinals);
   try{
