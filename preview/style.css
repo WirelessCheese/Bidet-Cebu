@@ -323,7 +323,7 @@ input[type=time]{-webkit-appearance:none;appearance:none;display:block;text-alig
 /* the menu under your avatar */
 #me.bare{width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 #menu{width:min(300px,calc(100vw - 24px));margin:0;padding:0;border:0;background:none;color:var(--ink);overflow:visible}#menu::backdrop{background:#0005}
-#menubody{display:grid;gap:2px;padding:10px;border-radius:28px;background:var(--bg);box-shadow:0 12px 40px #0006;overflow:hidden auto;outline:0;transform-origin:88% 0}#menubody button{position:relative;width:100%;text-align:start;background:none;border-radius:18px;padding-inline:16px}#menubody button.go{background:var(--go);text-align:center;border-radius:24px;margin-bottom:6px}
+#menubody{display:grid;gap:2px;padding:10px;border-radius:28px;background:var(--bg);box-shadow:0 12px 40px #0006;overflow:hidden auto;outline:0}#menubody button{position:relative;width:100%;text-align:start;background:none;border-radius:18px;padding-inline:16px}#menubody button.go{background:var(--go);text-align:center;border-radius:24px;margin-bottom:6px}
 #menubody .self{display:flex;align-items:center;gap:12px;background:var(--fill);padding:10px 14px;margin-bottom:4px}.self b,.self small{display:block}.self span{min-width:0;overflow-wrap:anywhere}#menubody hr{width:calc(100% - 32px);margin:6px auto;border:0;border-top:1px solid var(--line)}#menubody p{margin:8px 16px}#menubody .foot{margin:8px 0 0;padding:10px 16px 6px;border-top:1px solid var(--line);gap:4px 14px}#menubody .dot{position:static;display:inline-block;margin-left:8px}
 .leaflet-marker-icon.pin>svg{pointer-events:none}
-#menu::backdrop{transition:opacity .17s}#menu.out::backdrop{opacity:0}#menu.out{pointer-events:none}
+#menu::backdrop{transition:opacity .23s}#menu.out::backdrop{opacity:0}#menu.out{pointer-events:none}

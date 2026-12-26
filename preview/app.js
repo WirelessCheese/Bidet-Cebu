@@ -36,7 +36,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.21.2';
+const VERSION='0.21.3';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -1013,20 +1013,21 @@ function menuBody(){
     +'<hr>'+it('sharesite','Share Libang')+(asApp()?'':it('installhelp','Get the app'))+it('settings','Settings')+(user?.admin?it('debug','Copy debug info'):'')+(me1?it('signout','Sign out'):'')
     +`<div class="foot"><small id="ver">Version ${VERSION}</small><a href="privacy.html">Privacy</a><a href="credits.html">Credits</a></div>`;
 }
-// Shrinks back into your avatar. It counts as closed right away, so whatever was tapped doesn't wait for it.
+// Goes back into your avatar, the same way it came out. It counts as closed right away.
 let leaving=false;
 function shutMenu(){
   const d=$('menu'),m=$('menubody');if(!d.open||leaving)return;
   if(still.matches)return d.close();
   leaving=true;d.classList.add('out');track();
-  const a=m.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-10px) scale(.86)'}],{duration:170,easing:'ease-in',fill:'forwards'});
+  const a=m.animate([{opacity:1,transform:'none'},{opacity:1,offset:.6},{opacity:0,transform:'scale(.06)'}],{duration:230,easing:'cubic-bezier(.5,0,.85,.5)',fill:'forwards'});
   a.onfinish=()=>{d.close();a.cancel()};
 }
 function menu(){
   const d=$('menu'),r=$('me').getBoundingClientRect();menuBody();
   d.style.top=r.bottom+10+'px';d.style.left=Math.max(12,r.right-Math.min(300,innerWidth-24))+'px';const m=$('menubody');m.style.maxHeight=innerHeight-r.bottom-24+'px';
+  m.style.transformOrigin=`${r.left+r.width/2-parseFloat(d.style.left)}px ${-10-r.height/2}px`;
   d.showModal();m.scrollTop=0;track();
-  if(!still.matches)m.animate([{opacity:0,transform:'translateY(-14px) scale(.86)'},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.3,1.6,.5,1)'});
+  if(!still.matches)m.animate([{opacity:0,transform:'scale(.06)'},{opacity:1,offset:.3},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.2,1.25,.4,1)'});
   // Have your profile ready by the time it's tapped.
   if(user?.username)getUser(user.username).catch(()=>{});
 }
@@ -1344,7 +1345,8 @@ let taps=0;
 document.addEventListener('click',e=>{taps=e.target.id==='ver'?taps+1:0;if(taps===5){taps=0;shutMenu();debug()}});
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
-  if(b.closest('#menu')){if(leaving)return;shutMenu()}
+  // Picking something closes it at once, so it isn't in the way of the next page.
+  if(b.closest('#menu')){if(leaving)return;$('menu').close()}
   if(b.id==='add')return add();
   if(D.fil){S.fil=S.fil.includes(D.fil)?S.fil.filter(x=>x!==D.fil):[...S.fil,D.fil];return draw()}
   if(D.open)return open(D.open);
