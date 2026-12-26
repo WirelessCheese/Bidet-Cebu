@@ -36,7 +36,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.21.1';
+const VERSION='0.21.2';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -1013,6 +1013,15 @@ function menuBody(){
     +'<hr>'+it('sharesite','Share Libang')+(asApp()?'':it('installhelp','Get the app'))+it('settings','Settings')+(user?.admin?it('debug','Copy debug info'):'')+(me1?it('signout','Sign out'):'')
     +`<div class="foot"><small id="ver">Version ${VERSION}</small><a href="privacy.html">Privacy</a><a href="credits.html">Credits</a></div>`;
 }
+// Shrinks back into your avatar. It counts as closed right away, so whatever was tapped doesn't wait for it.
+let leaving=false;
+function shutMenu(){
+  const d=$('menu'),m=$('menubody');if(!d.open||leaving)return;
+  if(still.matches)return d.close();
+  leaving=true;d.classList.add('out');track();
+  const a=m.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-10px) scale(.86)'}],{duration:170,easing:'ease-in',fill:'forwards'});
+  a.onfinish=()=>{d.close();a.cancel()};
+}
 function menu(){
   const d=$('menu'),r=$('me').getBoundingClientRect();menuBody();
   d.style.top=r.bottom+10+'px';d.style.left=Math.max(12,r.right-Math.min(300,innerWidth-24))+'px';const m=$('menubody');m.style.maxHeight=innerHeight-r.bottom-24+'px';
@@ -1034,7 +1043,7 @@ function draw(){
 const go=(v,o)=>{settle();if(v!=='photo')dropPic();S={...S,sure:null,tools:false,...o,view:v};if(o?.draft)started=JSON.stringify(o.draft);say('');draw();$('panel').scrollTop=0;enter();track();if(v==='detail'||v==='room')lookNear()};
 /* The phone's own Back button. The browser keeps one step for each level: list, place, CR, and anything opened on top. */
 let base={v:'list'},deep=history.state?.d||0,moving1=false,queued=false,started='',warned=0;
-const levels=()=>{const a=[{v:'list'}];if(base.v!=='list')a.push({v:'detail',id:base.id});if(base.v==='room')a.push({v:'room',id:base.id,room:base.room});if(!['list','detail','room'].includes(S.view))a.push({v:'other'});else if($('now').open||$('ranks').open||$('menu').open)a.push({v:'other'});return a};
+const levels=()=>{const a=[{v:'list'}];if(base.v!=='list')a.push({v:'detail',id:base.id});if(base.v==='room')a.push({v:'room',id:base.id,room:base.room});if(!['list','detail','room'].includes(S.view))a.push({v:'other'});else if($('now').open||$('ranks').open||$('menu').open&&!leaving)a.push({v:'other'});return a};
 const linkTo=x=>location.pathname+location.search+(x?.v==='detail'?'#place='+x.id:x?.v==='room'?'#cr='+x.room:'');
 function track(){
   if(['list','detail','room'].includes(S.view))base={v:S.view,id:S.id,room:S.room};
@@ -1052,7 +1061,7 @@ addEventListener('popstate',e=>{
   if(!e.state&&followLink())return;
   deep=e.state?.d||0;if(moving1){moving1=false;return record()}
   if($('big').open){$('big').close();return record()}
-  if($('menu').open)return $('menu').close();
+  if($('menu').open&&!leaving)return shutMenu();
   if($('ranks').open)return $('ranks').close();
   if($('now').open)return $('now').close();
   if(busy)return record();
@@ -1115,8 +1124,9 @@ ${whyThis(o)}
 <div class="stack"><a class="btn${shut?'':' go'}" href="${G_MAPS}dir/?api=1&destination=${+s.lat},${+s.lng}${d<1500?'&travelmode=walking':''}" target="_blank" rel="noopener" data-went="${esc(s.id)}">${shut?'Go there anyway':'Take me there!'}</a>${d>1500?elsewhere:''}${hurry.length>1?`<button data-act="nownext">${turn+1<hurry.length?'Show another one':'Back to the first one'}</button>`:''}<button class="quiet" data-nowopen="${esc(s.id)}">See details</button></div>`);
 }
 $('ranks').addEventListener('close',()=>track());
-$('menu').addEventListener('close',()=>track());
-$('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').close()});
+$('menu').addEventListener('close',()=>{leaving=false;$('menu').classList.remove('out');track()});
+$('menu').addEventListener('cancel',e=>{e.preventDefault();shutMenu()});
+$('menu').addEventListener('click',e=>{if(e.target===$('menu'))shutMenu()});
 addEventListener('resize',()=>$('menu').open&&$('menu').close());
 $('ranks').addEventListener('click',e=>{if(e.target===$('ranks'))$('ranks').close()});
 $('now').addEventListener('close',()=>{ask1++;track();if(S.view==='list')fresh()});
@@ -1331,10 +1341,10 @@ const debug=async()=>{const t=['Libang '+VERSION,'Account: '+(user?.username?'si
       try{await navigator.clipboard.writeText(t);note('Debug info copied. Paste it with what went wrong.')}catch{say(t)}};
 // Only admins see the button. Anyone else can tap the version number five times if we need their details.
 let taps=0;
-document.addEventListener('click',e=>{taps=e.target.id==='ver'?taps+1:0;if(taps===5){taps=0;$('menu').close();debug()}});
+document.addEventListener('click',e=>{taps=e.target.id==='ver'?taps+1:0;if(taps===5){taps=0;shutMenu();debug()}});
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
-  if(b.closest('#menu'))$('menu').close();
+  if(b.closest('#menu')){if(leaving)return;shutMenu()}
   if(b.id==='add')return add();
   if(D.fil){S.fil=S.fil.includes(D.fil)?S.fil.filter(x=>x!==D.fil):[...S.fil,D.fil];return draw()}
   if(D.open)return open(D.open);
