@@ -6,7 +6,7 @@ const KIND={spray:'Bidet hose',built:'Built into toilet',tabo:'Tabo only',none:'
 const ACCESS={free:'Free for anyone',customer:'Customers only',paid:'Pay to use'};
 // Three quick choices, which people can skip. They count toward the score like the ones below.
 const QUICK=[['flush','Does it flush?','Flush',{5:'Good',3:'Weak',1:'Broken'}],['sink','Sink water?','Sink water',{5:'Good',3:'Weak',1:'None'}]];
-const RATE=[['pressure','Bidet pressure','Trickle','Power wash'],['clean','Cleanliness','Avoid','Spotless'],['cond','Bidet condition','Broken or leaking','Like new']];
+const RATE=[['pressure','Bidet pressure','Trickle','Power wash'],['cond','Bidet condition','Broken or leaking','Like new'],['clean','Cleanliness','Avoid','Spotless']];
 const TICK=[['soap','Soap'],['sanitizer','Hand sanitizer'],['napkin','Sanitary napkins'],['lock','Door locks']];
 // Where the tissue is. Saved as two answers: tissue (in the stall) and tissueout (outside it).
 const PAPER={1:'In the stall',2:'Outside',3:'None'};
@@ -41,7 +41,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.23.3';
+const VERSION='0.24.8';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -78,12 +78,16 @@ function most1(r,of){
   return w.reduce((a,b)=>n(b)>n(a)?b:a,w[0]??null);
 }
 // A heads-up to read before going in.
+// Only for CRs with just a tabo: whether there's a faucet in the stall to fill it.
+const REFILL={1:'In the stall',2:'At the sink outside'};
+const refillOf=h=>h?.tabofill===true?1:h?.tabofill===false?2:null;
+const tips=t=>[t.refill===2?'<b>No faucet in the stall.</b> Fill the tabo at the sink before you go in.':'',paperTip(t)].filter(Boolean).map(x=>`<p class="tip">${x}</p>`).join('');
 const paperTip=t=>t.paper===2?'<b>Tissue is outside the stall.</b> Grab some before you go in.':t.paper===5?'<b>No tissue in the stall.</b> Look for some before you go in.':t.paper===3?(t.kind==='none'?'<b>No tissue and no bidet.</b> Bring your own tissue.':'<b>No tissue here.</b>'):'';
 // Scores for one CR.
 function stat(m){
   const r=m.r||revs.filter(x=>x.room===m.id).sort((a,b)=>b.at-a.at),last=r[0]||{};
   const f=k=>avg(r.map(x=>x[k]).filter(Number.isFinite));
-  return {r,type:m.type,have:have(r),paper:most1(r,paperOf),pwd:m.type==='PWD'?null:pwdVote(r,'pwd'),pwdcr:m.type==='PWD'?null:pwdVote(r,'pwdcr'),spot:m.spot,layout:m.layout,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),flush:f('flush'),sink:f('sink'),jammed:r.find(x=>x.flush)?.flush===1,pics:pics.filter(p=>p.room===m.id).length,
+  return {r,type:m.type,have:have(r),paper:most1(r,paperOf),refill:last.kind==='tabo'?most1(r.filter(x=>x.kind==='tabo'),refillOf):null,pwd:m.type==='PWD'?null:pwdVote(r,'pwd'),pwdcr:m.type==='PWD'?null:pwdVote(r,'pwdcr'),spot:m.spot,layout:m.layout,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),flush:f('flush'),sink:f('sink'),jammed:r.find(x=>x.flush)?.flush===1,pics:pics.filter(p=>p.room===m.id).length,
     score:avg(r.map(x=>avg([...RATE,...QUICK].map(k=>x[k[0]]).filter(Number.isFinite))).filter(Number.isFinite))};
 }
 // Which CRs count for the choice in the first filter. Unisex ones are open to everyone, and unclear ones stay in.
@@ -180,7 +184,7 @@ const still=matchMedia('(prefers-reduced-motion:reduce)');
 const pop=(el,delay=0,big=1.08)=>{if(el&&!still.matches)el.animate?.([{scale:1},{scale:.88,offset:.28},{scale:big,offset:.62},{scale:.98,offset:.82},{scale:1}],{duration:340,delay,easing:'ease-out'})};
 // Buttons are often redrawn by the tap itself, so pop the new copy of the same button.
 document.addEventListener('click',e=>{
-  const b=e.target.closest('button,.acts a');if(!b||b.id==='grip')return;last=b;
+  const b=e.target.closest('button,.acts a');if(!b||b.id==='grip'||b.classList.contains('extras'))return;last=b;
   const d=Object.entries(b.dataset)[0],key=b.id?'#'+b.id:d&&`[data-${d[0]}="${CSS.escape(d[1])}"]`,vouched=b.dataset.vouch&&b.getAttribute('aria-pressed')==='false';
   requestAnimationFrame(()=>{const x=b.isConnected?b:key&&document.querySelector(key);pop(x);if(x&&vouched&&x.getAttribute('aria-pressed')==='true')splash(x)});
 },true);
@@ -667,7 +671,7 @@ const quickOf=n=>n>=4?5:n>=2?3:1;
 function roomBody(m,titled){
   const t=stat(m),mine=t.r.find(x=>x.mine),id=esc(m.id),others=[...revs,...pics].filter(p=>p.room===m.id);
   const fact=[KIND[t.kind],ACCESS[t.access]&&ACCESS[t.access]+(t.access==='paid'&&t.fee?' (₱'+t.fee+')':'')].filter(Boolean).join(' · ');
-  return`${titled?'':`<h3>${sign(m.type)}${esc(roomName(m))}</h3>`}${labels(m).length?`<p class="labs">${labels(m).map(x=>`<span>${x}</span>`).join('')}</p>`:''}<p>${esc(fact)}</p>${paperTip(t)?`<p class="tip">${paperTip(t)}</p>`:''}
+  return`${titled?'':`<h3>${sign(m.type)}${esc(roomName(m))}</h3>`}${labels(m).length?`<p class="labs">${labels(m).map(x=>`<span>${x}</span>`).join('')}</p>`:''}<p>${esc(fact)}</p>${tips(t)}
 ${RATE.map(([k,n])=>t[k]==null?'':`<div class="bar"><span>${n}</span><i style="--w:${t[k]*20}%"></i><b>${num(t[k])}</b></div>`).join('')}
 ${QUICK.some(([k])=>t[k]!=null)?`<p class="quick">${QUICK.filter(([k])=>t[k]!=null).map(([k,,n,o])=>`<span>${n}: <b${t[k]<2?' class="isshut"':''}>${o[quickOf(t[k])].toLowerCase()}</b></span>`).join('')}</p>`:''}
 ${got(t)}
@@ -888,13 +892,15 @@ async function openBans(done){
 }
 function bans(){return`<button data-act="back">Back to the list</button><h2 class="t">Blocked people</h2>${S.bans.length?S.bans.map(b=>`<div class="rev"><b>${esc(b.username)}</b><small>Blocked ${day(b.at)}</small><button data-unblock="${esc(b.username)}">Unblock</button></div>`).join('')+'<p><small>Unblocking lets them post again. It doesn’t bring back what was removed.</small></p>':'<p>You haven’t blocked anyone.</p>'}`}
 function edit(){
-  const e=S.ed;return`<form id="eform"><h2 class="t">${e.kind==='spot'?'Edit name':'Edit CR details'}</h2>${e.kind==='spot'?`<label class="f">Name of the place<input type="text" id="ename" maxlength="80" value="${esc(e.name)}"></label>`:whereIn('e',e.place,e.type)+layoutIn('e',e.type,e.layout,e.urinals)}
+  const e=S.ed;return`<form id="eform"><h2 class="t">${e.kind==='spot'?'Edit name':'Edit CR details'}</h2>${e.kind==='spot'?`<label class="f">Name of the place<input type="text" id="ename" maxlength="80" value="${esc(e.name)}"></label>`:placeIn('e',e.place)+typeIn('e',e.type)+layoutIn('e',e.type,e.layout,e.urinals)}
 <div class="acts" style="margin:0"><button class="go" id="esave">Save</button><button type="button" data-act="undo">Cancel</button></div></form>`;
 }
-const whereIn=(p,place,type)=>`<label class="f">Where is the CR? (optional)<input type="text" id="${p}place" maxlength="140" value="${esc(place)}" placeholder="3rd floor, beside the food court"></label>
-<fieldset><legend>Which CR did you use?</legend><div class="seg signs">${Object.entries(TYPE).map(([v,n])=>`<label><input type="radio" name="${p}type" id="${p}type-${v||'none'}" value="${v}"${type===v?' checked':''}>${sign(v,38)}<span>${n}</span></label>`).join('')}</div><div class="ends"><span>Men’s and women’s are separate? Pick only the one you used. The other can be added as its own CR.</span></div></fieldset>`;
+const placeIn=(p,place)=>`<label class="f">Where is the CR? (optional)<input type="text" id="${p}place" maxlength="140" value="${esc(place)}" placeholder="3rd floor, beside the food court"></label>`;
+const typeIn=(p,type)=>`<fieldset><legend>Which CR did you use?</legend><div class="seg signs">${Object.entries(TYPE).map(([v,n])=>`<label><input type="radio" name="${p}type" id="${p}type-${v||'none'}" value="${v}"${type===v?' checked':''}>${sign(v,38)}<span>${n}</span></label>`).join('')}</div><div class="ends"><span>Men’s and women’s are separate? Pick only the one you used. The other can be added as its own CR.</span></div></fieldset>`;
 const typeOf=d=>d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type;
-const gotIn=d=>`<fieldset><legend>Where’s the tissue? (optional)</legend><div class="seg quickseg">${Object.entries(PAPER).slice(0,3).map(([v,n])=>`<label><input type="radio" name="paper" id="paper-${v}" value="${v}"${d.paper===+v?' checked':''}>${n}</label>`).join('')}</div></fieldset><fieldset id="pwdbox"${typeOf(d)==='PWD'?' hidden':''}><legend>Anything for PWDs? (optional)</legend><div class="tick has">${Object.entries(FORPWD).map(([k,n])=>`<label><input type="checkbox" name="forpwd" id="forpwd-${k}" value="${k}"${d.forpwd.includes(k)?' checked':''}>${n}</label>`).join('')}</div></fieldset><fieldset id="gotbox"><legend>Tap everything it has (optional)</legend><div class="tick has">${TICK.map(([k,n])=>`<label${asks(k,typeOf(d))?'':' hidden'}><input type="checkbox" name="has" id="has-${k}" value="${k}"${d.got.includes(k)?' checked':''}>${n}</label>`).join('')}<label><input type="checkbox" name="has" id="has-none" value="none"${d.got.includes('none')?' checked':''}>None of these</label></div></fieldset>`;
+const paperIn=d=>`<fieldset><legend>Where’s the tissue? (optional)</legend><div class="seg quickseg">${Object.entries(PAPER).slice(0,3).map(([v,n])=>`<label><input type="radio" name="paper" id="paper-${v}" value="${v}"${d.paper===+v?' checked':''}>${n}</label>`).join('')}</div></fieldset>`;
+const refillIn=d=>`<fieldset id="refillbox"${d.kind==='tabo'?'':' hidden'}><legend>Where do you fill the tabo? (optional)</legend><div class="seg two quickseg">${Object.entries(REFILL).map(([v,n])=>`<label><input type="radio" name="refill" id="refill-${v}" value="${v}"${d.refill===+v?' checked':''}>${n}</label>`).join('')}</div></fieldset>`;
+const gotIn=d=>`<fieldset id="pwdbox"${typeOf(d)==='PWD'?' hidden':''}><legend>Anything for PWDs? (optional)</legend><div class="tick has">${Object.entries(FORPWD).map(([k,n])=>`<label><input type="checkbox" name="forpwd" id="forpwd-${k}" value="${k}"${d.forpwd.includes(k)?' checked':''}>${n}</label>`).join('')}</div></fieldset><fieldset id="gotbox"><legend>Tap everything it has (optional)</legend><div class="tick has">${TICK.map(([k,n])=>`<label${asks(k,typeOf(d))?'':' hidden'}><input type="checkbox" name="has" id="has-${k}" value="${k}"${d.got.includes(k)?' checked':''}>${n}</label>`).join('')}<label><input type="checkbox" name="has" id="has-none" value="none"${d.got.includes('none')?' checked':''}>None of these</label></div></fieldset>`;
 // Remembers "looked, but saw nothing" separately from "skipped it".
 const gotFrom=has=>{if(!has)return[];const a=TICK.map(k=>k[0]).filter(k=>has[k]);return a.length?a:TICK.some(([k])=>has[k]===false)?['none']:[]};
 const radios=(name,o,on)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${name}" id="${name}-${v||'none'}" value="${v}"${on===v?' checked':''}>${n}</label>`).join('');
@@ -977,20 +983,73 @@ ${map.getCenter().distanceTo(HOME)>60000?'':`<h3>Jump to an area</h3><div class=
 const DROP='<svg width="52" height="62" viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2C27 12 37 20 37 30a17 17 0 0 1-34 0C3 20 13 12 20 2z"/></svg>';
 // Only offered when it would change something.
 const nearBox=(d,s)=>user?.points==null||d.near||(s?wasAt(s.id)||closeTo(s):false)||!s?'':`<div class="card" id="nearbox"><b>Are you there now?</b><p>Ratings you make there count for your rank.</p><div class="acts"><button type="button" data-here="${esc(s.id)}">Yes, check my location</button></div></div>`;
+// Shows or hides questions gently: the old one fades away, the rest glides to its new place, and the new one fades in.
+function swap(list,also){
+  list=list.filter(([el,on])=>el&&(el.hidden||!!el.bye)===on);const box=list[0]?.[0].parentElement;
+  if(!list.length||still.matches||!box.animate||!box.offsetHeight){for(const[el,on]of list)el.hidden=!on;also?.();return}
+  const kids=()=>[...box.children].filter(k=>!k.hidden&&!k.bye),top=k=>k.getBoundingClientRect().top,was=new Map(kids().map(k=>[k,top(k)])),x=box.closest('#extras'),h=x?.offsetHeight;
+  const go={duration:320,easing:'cubic-bezier(.25,.8,.3,1)'},fresh1=[];
+  for(const k of box.children){k.move?.cancel();k.move=null}
+  for(const[el,on]of list){
+    if(on){el.bye?.cancel();el.bye=null;el.style.cssText='';el.hidden=false;fresh1.push(el);continue}
+    const y=el.offsetTop,w=el.offsetWidth,l=el.offsetLeft;el.gone=[y,l,w];
+  }
+  for(const[el,on]of list)if(!on){
+    const[y,l,w]=el.gone;el.style.cssText=`position:absolute;top:${y}px;left:${l}px;width:${w}px;pointer-events:none`;
+    const f=el.bye=el.animate([{opacity:1},{opacity:0}],{duration:110,easing:'ease-out',fill:'forwards'});f.onfinish=()=>{if(el.bye!==f)return;el.hidden=true;el.bye=null;f.cancel();el.style.cssText=''};
+  }
+  also?.();
+  for(const k of kids()){
+    if(fresh1.includes(k)){k.move=k.animate([{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],{duration:240,delay:90,easing:'ease-out',fill:'backwards'});continue}
+    const d=(was.get(k)??top(k))-top(k);if(Math.abs(d)>.5)k.move=k.animate([{transform:`translateY(${d}px)`},{transform:'none'}],go);
+  }
+  if(x&&x.offsetHeight!==h)x.animate([{height:h+'px'},{height:x.offsetHeight+'px'}],go);
+}
+// The questions people can skip are rolled up at first, and unroll like a sheet of paper. It only stays open for the rating it was opened in.
+let unrolled=null;
+// Phones throw away a tap if the page is still gliding or the finger slips a little, so this heading listens for the finger itself.
+let press=null,fed=-1e9,glideAt={y:0,t:0,v:0,was:0};
+$('panel').addEventListener('scroll',()=>{const y=$('panel').scrollTop,t=performance.now();const v=Math.abs(y-glideAt.y)/Math.max(1,t-glideAt.t);glideAt={y,t,v,was:t-glideAt.t<100?glideAt.v:0}},{passive:true});
+document.addEventListener('touchstart',e=>{
+  const b=e.touches.length===1&&e.target.closest?.('button.extras'),f=e.touches[0];
+  // Still moving fast means they only meant to stop it. The sheet's own opening and closing also moves the page, so that doesn't count.
+  const n=performance.now(),gliding=n-fed>700&&n-glideAt.t<100&&Math.min(glideAt.v,glideAt.was)>.5;
+  press=b&&!gliding?{b,x:f.clientX,y:f.clientY,t:performance.now()}:null;
+},{passive:true});
+document.addEventListener('touchmove',e=>{const f=e.touches[0];if(press&&Math.hypot(f.clientX-press.x,f.clientY-press.y)>14)press=null},{passive:true});
+document.addEventListener('touchcancel',()=>{press=null},{passive:true});
+document.addEventListener('touchend',e=>{
+  const w=press;press=null;if(!w||!w.b.isConnected||performance.now()-w.t>800)return;
+  if(e.cancelable)e.preventDefault();fed=performance.now();
+  if(document.activeElement?.matches('input,textarea'))document.activeElement.blur();
+  extras(w.b.getAttribute('aria-expanded')!=='true');
+},{passive:false});
+function extras(on){
+  const x=$('extras'),b=document.querySelector('button.extras'),c=x.querySelector('.curl'),from=x.hidden?0:x.offsetHeight;unrolled=on?S.draft:null;
+  for(const e of[x,c])e.getAnimations?.().forEach(a=>a.cancel());b.setAttribute('aria-expanded',on);
+  if(still.matches||!x.animate){x.hidden=!on;return}
+  x.hidden=false;const o={duration:on?460:300,easing:'cubic-bezier(.35,.6,.25,1)'},full=x.offsetHeight;
+  x.animate([{height:from+'px'},{height:(on?full:0)+'px'}],o).onfinish=()=>{x.hidden=!on};
+  // The rolled part gets thinner as the sheet comes out, and thicker as it goes back.
+  const thick={height:'34px',opacity:1},thin={height:'10px',opacity:0};c.animate(on?[thick,{height:'18px',opacity:1,offset:.75},thin]:[thin,{height:'20px',opacity:1,offset:.2},thick],o);
+}
 function form(){
   const d=S.draft,opt=(k,o)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${d[k]===v?' checked':''}>${n}</label>`).join('');
-  const m=rooms.find(x=>x.id===d.room),s=spots.find(x=>x.id===d.spot);
+  const m=rooms.find(x=>x.id===d.room),s=spots.find(x=>x.id===d.spot),open1=unrolled===d;
   return`<form id="form" novalidate><h2 class="t">${d.isNew?'Rate the new place':'Rate '+esc(s?.name)}</h2>
 ${d.isNew?`<label class="f">Name of the place<input type="text" id="name" maxlength="80" value="${esc(d.name)}" placeholder="Mall, café or building"></label>`:''}
-${d.newRoom?whereIn('',d.place,d.type):`<p class="card">${esc([roomName(m),...labels(m)].join(' · '))}</p>`}
-${d.newRoom||!m?.layout?layoutIn('',d.newRoom?d.type:m?.type,d.layout,d.urinals):canUrinal(m.type,m.layout)&&m.urinals==null?layoutIn('',m.type,m.layout,d.urinals,true):''}
+${d.newRoom?placeIn('',d.place)+typeIn('',d.type):`<p class="card">${esc([roomName(m),...labels(m)].join(' · '))}</p>`}
 <fieldset><legend>What do you wash with?</legend><div class="seg two">${opt('kind',KIND)}</div><div class="ends"><span>A bidet hose hangs beside the toilet and you hold the sprayer. Built in means it sprays from the seat or bowl.</span></div></fieldset>
-${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(d.kind)?' hidden':''}><legend>${n}</legend><div class="seg drops">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="${k}" id="${k}-${i}" value="${i}"${d[k]===i?' checked':''}>${DROP}<span>${i}</span></label>`).join('')}</div><div class="ends"><span>${lo}</span><span>${hi}</span></div></fieldset>`).join('')}
+${refillIn(d)}
+${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&!hosed(d.kind)?' hidden':''}><legend>${n}</legend><div class="seg drops">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="${k}" id="${k}-${i}" value="${i}"${d[k]===i?' checked':''}>${DROP}<span>${i}</span></label>`).join('')}</div><div class="ends"><span>${lo}</span><span>${hi}</span></div></fieldset>`).join('')}
+${paperIn(d)}
+<div class="roll"><button type="button" class="extras" data-act="extras" aria-expanded="${open1}" aria-controls="extras"><span><b>Add more details</b><small>Optional, but it really helps the next person.</small></span><svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div id="extras"${open1?'':' hidden'}><div class="sheet">${d.newRoom||!m?.layout?layoutIn('',d.newRoom?d.type:m?.type,d.layout,d.urinals):canUrinal(m.type,m.layout)&&m.urinals==null?layoutIn('',m.type,m.layout,d.urinals,true):''}
 ${QUICK.map(([k,q,,o])=>`<fieldset><legend>${q} (optional)</legend><div class="seg quickseg">${[5,3,1].map(v=>`<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${d[k]===v?' checked':''}>${o[v]}</label>`).join('')}</div></fieldset>`).join('')}
 ${gotIn(d)}
 <label class="f">Who can use it?<select id="access">${Object.entries(ACCESS).map(([v,n])=>`<option value="${v}"${d.access===v?' selected':''}>${n}</option>`).join('')}</select></label>
 <label class="f" id="feebox"${d.access==='paid'?'':' hidden'}>Fee in pesos<input type="number" id="fee" min="0" max="999" inputmode="numeric" value="${esc(d.fee)}"></label>
-<label class="f">Comment (optional)<textarea id="text" rows="3" maxlength="400">${esc(d.text)}</textarea></label>
+<label class="f">Comment (optional)<textarea id="text" rows="3" maxlength="400">${esc(d.text)}</textarea></label></div><i class="curl"></i></div></div>
 ${nearBox(d,s)}<fieldset><legend>Post as</legend>${postAs(d.anon)}<div class="ends"><span>Anonymous ratings show a random nickname and don’t count for your rank. Only the app’s admin can see who posted them.</span></div></fieldset>
 <div class="acts" style="margin:0"><button class="go" id="save">Save rating</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
 }
@@ -1135,7 +1194,7 @@ function nowPick(){
   nowShow(`${dancer()}<h2>${title}</h2>
 <div class="card near">${badge(t)}<div><b>${esc(s.name)}</b><small>${sign(m.type,16)}${esc(roomName(m))}</small><small>${dry(t)}${esc([far(d).replace(' away',''),d<3000&&'about '+walk+' min walk',ACCESS[t.access],shut?'Closed now':holiday(s)&&s.closes!==1440?'':openNow(s)&&'Open now'].filter(Boolean).join(' · '))}</small></div></div>
 ${shut?`<p>It ${holiday(s)?'usually ':''}opens at ${hm(s.opens)}${holiday(s)?', but holiday hours may be different':''}.</p>`:holiday(s)&&s.opens!=null&&!(s.opens===0&&s.closes===1440)?'<p><b>It’s a holiday,</b> so it may close early.</p>':''}
-${paperTip(t)?`<p class="tip">${paperTip(t)}</p>`:''}
+${tips(t)}
 ${whyThis(o)}
 <div class="stack"><a class="btn${shut?'':' go'}" href="${G_MAPS}dir/?api=1&destination=${+s.lat},${+s.lng}${d<1500?'&travelmode=walking':''}" target="_blank" rel="noopener" data-went="${esc(s.id)}">${shut?'Go there anyway':'Take me there!'}</a>${d>1500?elsewhere:''}${hurry.length>1?`<button data-act="nownext">${turn+1<hurry.length?'Show another one':'Back to the first one'}</button>`:''}<button class="quiet" data-nowopen="${esc(s.id)}">See details</button></div>`);
 }
@@ -1184,11 +1243,11 @@ const add=()=>{if(gate({act:'add'})){best=picked=null;go('place',{id:null,room:n
   if(watch!=null)locate();else navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted'&&S.view==='place')locate()}).catch(()=>{})}};
 function rate(id){
   if(!gate({act:'rate',id}))return;const m=rooms.find(x=>x.id===id),r=revs.find(x=>x.room===id&&x.mine);
-  go('form',{id:m.spot,room:id,draft:{...blank,...r,got:gotFrom(r?.has),paper:paperOf(r?.has)<4?paperOf(r?.has):null,forpwd:pwdFrom(r?.has),had:r?.has??null,fee:r?.fee??'',room:id,spot:m.spot}});quietCheck(m.spot);
+  go('form',{id:m.spot,room:id,draft:{...blank,...r,got:gotFrom(r?.has),paper:paperOf(r?.has)<4?paperOf(r?.has):null,forpwd:pwdFrom(r?.has),refill:refillOf(r?.has),had:r?.has??null,fee:r?.fee??'',room:id,spot:m.spot}});quietCheck(m.spot);
 }
 const newroom=()=>{const id=S.id;if(gate({act:'newroom',id}))go('form',{room:null,draft:{...blank,spot:id,newRoom:true}}),quietCheck(id)};
 const addPhoto=id=>{if(gate({act:'open',id})){getJudge().catch(()=>{});getFinder().catch(()=>{});allowed().then(ok=>ok&&askWhere()).catch(()=>{});go('photo',{id:rooms.find(m=>m.id===id).spot,room:id,after:false})}};
-const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,flush:null,sink:null,paper:null,forpwd:[],had:null,access:'free',fee:'',text:'',anon:false,got:[]};
+const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,flush:null,sink:null,paper:null,refill:null,forpwd:[],had:null,access:'free',fee:'',text:'',anon:false,got:[]};
 function why(e){
   const m=String(e?.message||e);
   if(/fetch|network|load failed|timed? ?out|abort/i.test(m))return'That didn’t save. Check your internet and try again.';
@@ -1211,7 +1270,7 @@ async function save(){
   if(!d.kind){say('Choose what you wash with there.');return}
   const miss=RATE.find(([k])=>(k==='clean'||hosed(d.kind))&&!d[k]);if(miss){say('Add a score for '+miss[1].toLowerCase()+'.');return}
   const fee=String(d.fee??'').trim();
-  if(d.access==='paid'&&fee&&!(/^\d+$/.test(fee)&&+fee<=999)){say('The fee must be a whole number from 0 to 999 pesos.');return}
+  if(d.access==='paid'&&fee&&!(/^\d+$/.test(fee)&&+fee<=999)){if($('extras')?.hidden)extras(true);say('The fee must be a whole number from 0 to 999 pesos.');return}
   if(d.isNew&&!d.public&&homey(d.name))return go('home');
   if(d.isNew&&!d.differs&&twins(d).length)return go('same');
   busy=true;let b=$('save');if(b){b.disabled=true;b.classList.add('wait');b.textContent='Saving'}
@@ -1225,8 +1284,9 @@ async function save(){
   r.has=saw.length||d.got.includes('none')?Object.fromEntries(asked.map(k=>[k,saw.includes(k)])):null;
   // Skipping it keeps an older answer, unless it was a clear one that they just turned off.
   const tis=d.paper?{tissue:d.paper===1,tissueout:d.paper===2}:paperOf(d.had)>3?{tissue:d.had.tissue}:null;
+  const fil=d.kind==='tabo'&&d.refill?{tabofill:d.refill===1}:null;
   const pw=typeOf(d)==='PWD'?null:d.forpwd.length?{pwd:d.forpwd.includes('pwd'),pwdcr:d.forpwd.includes('pwdcr')}:null;
-  if(tis||pw)r.has={...r.has,...tis,...pw};
+  if(tis||pw||fil)r.has={...r.has,...tis,...pw,...fil};
   for(const k of['soap','lock'])r[k]=saw.includes(k);r.pwd=!!pw?.pwd;r.tissue=!!tis?.tissue;
   const at0=d.isNew?d:spots.find(x=>x.id===d.spot);r.near=!!(d.near||(at0&&(closeTo(at0)||wasAt(at0.id))));const had=user?.points;
   r.layout=d.layout||'';r.urinals=bool(d.urinals);
@@ -1422,7 +1482,7 @@ document.addEventListener('click',e=>{
     signout:async()=>{await store.signOut();user=null;known.clear();await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug,
 back:()=>go('list',{id:null,room:null}),tools:foldTools,share,sharesite:shareSite,emergency,nownext:()=>{turn=(turn+1)%hurry.length;nowPick()},nowclose:()=>$('now').close(),clear:()=>{$('q').value='';setPref('who','any');go('list',{q:'',fil:[]})},
-    cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
+    extras:()=>{if(performance.now()-fed>600)extras(b.getAttribute('aria-expanded')!=='true')},cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
     ranks,topmonth:()=>topRaters(true),topall:()=>topRaters(false),ranksclose:()=>$('ranks').close(),here,keepspot:()=>here(true),retry:()=>jobs.filter(j=>j.bad).forEach(runJob),drop:()=>{jobs=jobs.filter(j=>!j.bad);pill()}
   })[D.act]?.();
 });
@@ -1446,7 +1506,7 @@ document.addEventListener('input',e=>{
   if(t.id==='xy'){const m=t.value.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);if(m){onMap(+m[1],+m[2])?(say(''),glide([+m[1],+m[2]],18)):say('Those coordinates don’t look right.')}return}
   if(t.name==='showrank'){const on=t.value==='yes';user.hide_rank=!on;store.showRank(on).then(refresh).catch(e=>{user.hide_rank=on;oops('rank',e);if(S.view==='settings')draw();say(why(e))});return}
   if(t.name?.startsWith('set-')){setPref(t.name.slice(4),t.value);theme();return}
-  if(S.view==='edit'){if(t.id==='ename')S.ed.name=t.value;if(t.id==='eplace')S.ed.place=t.value;if(/^e(type|layout|urinals)$/.test(t.name)){S.ed[t.name.slice(1)]=t.value;$('ubox').hidden=!canUrinal(S.ed.type,S.ed.layout)}return}
+  if(S.view==='edit'){if(t.id==='ename')S.ed.name=t.value;if(t.id==='eplace')S.ed.place=t.value;if(/^e(type|layout|urinals)$/.test(t.name)){S.ed[t.name.slice(1)]=t.value;swap([[$('ubox'),canUrinal(S.ed.type,S.ed.layout)]])}return}
   if(S.view==='hours'){if(t.name==='hmode'){S.hr.mode=t.value;$('times').hidden=t.value==='all'}if(t.id==='hopen')S.hr.open=t.value;if(t.id==='hclose')S.hr.close=t.value;return}
   if(S.view==='photo'){if(t.name==='anon')S.pic.anon=t.value==='1';return}
   if(S.view==='account'){
@@ -1463,10 +1523,9 @@ document.addEventListener('input',e=>{
     document.querySelectorAll(`[name=${t.name}]`).forEach(x=>{x.checked=d[k].includes(x.value)});return;
   }
   if(t.type==='radio')d[t.name]=['kind','type','layout','urinals'].includes(t.name)?t.value:+t.value;else d[t.id]=t.type==='checkbox'?t.checked:t.value;
-  if((t.name==='type'||t.name==='layout')&&$('ubox'))$('ubox').hidden=!canUrinal(d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type,d.layout);
-  if(t.name==='type'){for(const[k]of TICK)$('has-'+k).parentElement.hidden=!asks(k,d.type);$('pwdbox').hidden=d.type==='PWD'}
-  if(t.name==='kind')for(const k of['pressure','cond'])document.querySelector(`[data-r=${k}]`).hidden=!hosed(d.kind);
-  if(t.id==='access')$('feebox').hidden=t.value!=='paid';
+  if(t.name==='type'||t.name==='layout')swap([[$('ubox'),canUrinal(d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type,d.layout)],...(t.name==='type'?[[$('pwdbox'),d.type!=='PWD']]:[])],()=>{if(t.name==='type')for(const[k]of TICK)$('has-'+k).parentElement.hidden=!asks(k,d.type)});
+  if(t.name==='kind')swap([[$('refillbox'),d.kind==='tabo'],...['pressure','cond'].map(k=>[document.querySelector(`[data-r=${k}]`),hosed(d.kind)])]);
+  if(t.id==='access')swap([[$('feebox'),t.value==='paid']]);
 });
 document.addEventListener('change',async e=>{
   if(e.target.id==='zipfile'){const z=e.target.files[0];if(z)putBack(z);return}
