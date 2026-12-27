@@ -12,10 +12,11 @@ const TICK=[['soap','Soap'],['sanitizer','Hand sanitizer'],['napkin','Sanitary n
 const PAPER={1:'In the stall',2:'Outside',3:'None'};
 // Older ratings only had one Tissue tick, so 4 is "ticked, but not where" and 5 is "not ticked", which often meant it was outside.
 const paperOf=h=>h?.tissueout?2:h?.tissue===true?(h.tissueout===false?1:4):h?.tissue===false?(h.tissueout===false?3:5):null;
-// What's there for PWDs. Also two answers: pwd (a stall inside this CR) and pwdcr (a separate CR they saw nearby).
-const FORPWD={1:'In this CR',2:'Separate',3:'None seen'};
-// 4 is the older "PWD friendly" tick, which could mean either. Leaving that one empty said nothing.
-const pwdOf=h=>h?.pwdcr?2:h?.pwd===true?(h.pwdcr===false?1:4):h?.pwd===false&&h.pwdcr===false?3:null;
+// For PWDs: whether this CR works for them (pwd), and whether there's a separate PWD CR nearby (pwdcr). A place can have both.
+const FORPWD={pwd:'Grab bars, wide space',pwdcr:'Separate PWD CR',none:'None seen'};
+const pwdFrom=h=>{const a=['pwd','pwdcr'].filter(k=>h?.[k]);return a.length?a:h?.pwd===false&&h.pwdcr===false?['none']:[]};
+// Older ratings only had the first one, and leaving it empty said nothing.
+const pwdVote=(r,k)=>{const v=r.map(x=>x.has).filter(h=>h&&(h.pwdcr!=null||k==='pwd'&&h.pwd)).map(h=>!!h[k]),y=v.filter(Boolean).length;return v.length?y*2===v.length?v[0]:y*2>v.length:null};
 // Only asked where it makes sense.
 const asks=(k,type)=>k==='napkin'?['Women','All-gender','PWD'].includes(type):true;
 const WHO={any:'Any CR',Women:'Women’s',Men:'Men’s','All-gender':'Unisex'};
@@ -40,7 +41,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.23.1';
+const VERSION='0.23.2';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -82,7 +83,7 @@ const paperTip=t=>t.paper===2?'<b>Tissue is outside the stall.</b> Grab some bef
 function stat(m){
   const r=m.r||revs.filter(x=>x.room===m.id).sort((a,b)=>b.at-a.at),last=r[0]||{};
   const f=k=>avg(r.map(x=>x[k]).filter(Number.isFinite));
-  return {r,type:m.type,have:have(r),paper:most1(r,paperOf),pwd:m.type==='PWD'?null:most1(r,pwdOf),spot:m.spot,layout:m.layout,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),flush:f('flush'),sink:f('sink'),jammed:r.find(x=>x.flush)?.flush===1,pics:pics.filter(p=>p.room===m.id).length,
+  return {r,type:m.type,have:have(r),paper:most1(r,paperOf),pwd:m.type==='PWD'?null:pwdVote(r,'pwd'),pwdcr:m.type==='PWD'?null:pwdVote(r,'pwdcr'),spot:m.spot,layout:m.layout,kind:last.kind,access:last.access,fee:last.fee,pressure:f('pressure'),clean:f('clean'),cond:f('cond'),flush:f('flush'),sink:f('sink'),jammed:r.find(x=>x.flush)?.flush===1,pics:pics.filter(p=>p.room===m.id).length,
     score:avg(r.map(x=>avg([...RATE,...QUICK].map(k=>x[k[0]]).filter(Number.isFinite))).filter(Number.isFinite))};
 }
 // Which CRs count for the choice in the first filter. Unisex ones are open to everyone, and unclear ones stay in.
@@ -466,7 +467,7 @@ const toRate=id=>{const a=inSpot(id);a.length===1?rate(a[0].id):a.length?go('pic
 function shown(){
   const q=S.q.trim().toLowerCase(),f=S.fil;
   // One CR has to match every filter, not a mix of different CRs.
-  const ok=t=>(!f.includes('bidet')||hosed(t.kind))&&(!f.includes('strong')||t.pressure>=4)&&(!f.includes('clean')||t.clean>=4)&&(!f.includes('free')||t.access==='free')&&(!f.includes('private')||t.layout==='private')&&(!f.includes('photo')||t.pics)&&(!f.includes('pwd')||t.type==='PWD'||[1,2,4].includes(t.pwd));
+  const ok=t=>(!f.includes('bidet')||hosed(t.kind))&&(!f.includes('strong')||t.pressure>=4)&&(!f.includes('clean')||t.clean>=4)&&(!f.includes('free')||t.access==='free')&&(!f.includes('private')||t.layout==='private')&&(!f.includes('photo')||t.pics)&&(!f.includes('pwd')||t.type==='PWD'||t.pwd||t.pwdcr);
   const all=spots.map(s=>[s,sum(s)]);
   // When the scores shown are the same, places with a bidet go first, even if the other one has more ratings.
   for(const[,t]of all)if(t.kind==='none'){const same=all.filter(([,o])=>o.kind!=='none'&&num(o.score)===num(t.score)).map(([,o])=>o.fair);if(same.length)t.fair=Math.min(t.fair,Math.min(...same)-.0001)}
@@ -652,8 +653,8 @@ ${!p.wait&&user?.admin&&p.badge!=='admin'?`<div class="card" style="margin-top:1
 <h3>Ratings</h3>${list.length?list.map(r=>{const m=rooms.find(x=>x.id===r.room),s=spots.find(x=>x.id===m?.spot);return s?`<button class="row" data-room="${esc(m.id)}">${badge(stat({id:null,r:[r]}))}<span class="grow"><b>${esc(s.name)}</b><small>${dry(r)}${esc([roomName(m),day(r.at),r.vouches?r.vouches+(r.vouches==1?' vouch':' vouches'):'',r.anon&&'anonymous, only you see it here'].filter(Boolean).join(' · '))}</small>${r.text?`<span class="q">${esc(r.text)}</span>`:''}</span></button>`:''}).join(''):'<p>No ratings yet.</p>'}`;
 }
 function got(t){
-  const names=v=>TICK.filter(([k])=>t.have[k]===v&&asks(k,t.type)).map(([,n],i)=>i?n.toLowerCase():n).join(', '),yes=[t.paper===1?'Tissue in the stall':t.paper===4?'Tissue':'',names(true),t.pwd===1?'PWD toilet':t.pwd===4?'PWD friendly':''].filter(Boolean).map((n,i)=>i&&!/^PWD/.test(n)?n[0].toLowerCase()+n.slice(1):n).join(', '),own=rooms.some(m=>m.spot===t.spot&&m.type==='PWD'),no=[names(false),t.pwd===3&&!own?'PWD toilet':''].filter(Boolean).join(', '),near=t.pwd===2&&!own;
-  return`<div class="got">${yes||no||t.paper||t.pwd?(yes?`<p><b>Has:</b> ${yes}</p>`:'')+(no?`<p class="no"><b>Not seen:</b> ${no}</p>`:'')+(near?`<p class="pwdnear">${sign('PWD',19)}There’s also a separate PWD CR here.</p>`:''):'<small>No one has said what’s here yet.</small>'}</div>`;
+  const names=v=>TICK.filter(([k])=>t.have[k]===v&&asks(k,t.type)).map(([,n],i)=>i?n.toLowerCase():n).join(', '),yes=[t.paper===1?'Tissue in the stall':t.paper===4?'Tissue':'',names(true),t.pwd?'PWD friendly':''].filter(Boolean).map((n,i)=>i&&!/^PWD/.test(n)?n[0].toLowerCase()+n.slice(1):n).join(', '),own=rooms.some(m=>m.spot===t.spot&&m.type==='PWD'),no=[names(false),t.pwd===false&&t.pwdcr===false&&!own?'anything for PWDs':''].filter(Boolean).join(', ').replace(/^a/,'A'),near=t.pwdcr&&!own;
+  return`<div class="got">${yes||no||t.paper||near?(yes?`<p><b>Has:</b> ${yes}</p>`:'')+(no?`<p class="no"><b>Not seen:</b> ${no}</p>`:'')+(near?`<p class="pwdnear">${sign('PWD',19)}There’s also a separate PWD CR here.</p>`:''):'<small>No one has said what’s here yet.</small>'}</div>`;
 }
 const ago=t=>{const d=Math.floor((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/864e5+.01);return d<1?'today':d<2?'yesterday':d<14?d+' days ago':d<60?Math.floor(d/7)+' weeks ago':d<730?Math.floor(d/30.4)+' months ago':Math.floor(d/365)+' years ago'};
 // The last time someone rated it or said it's still true. People who rated it this week aren't asked.
@@ -893,7 +894,7 @@ function edit(){
 const whereIn=(p,place,type)=>`<label class="f">Where is the CR? (optional)<input type="text" id="${p}place" maxlength="140" value="${esc(place)}" placeholder="3rd floor, beside the food court"></label>
 <fieldset><legend>Which CR did you use?</legend><div class="seg signs">${Object.entries(TYPE).map(([v,n])=>`<label><input type="radio" name="${p}type" id="${p}type-${v||'none'}" value="${v}"${type===v?' checked':''}>${sign(v,38)}<span>${n}</span></label>`).join('')}</div><div class="ends"><span>Men’s and women’s are separate? Pick only the one you used. The other can be added as its own CR.</span></div></fieldset>`;
 const typeOf=d=>d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type;
-const gotIn=d=>`<fieldset><legend>Where’s the tissue? (optional)</legend><div class="seg quickseg">${Object.entries(PAPER).slice(0,3).map(([v,n])=>`<label><input type="radio" name="paper" id="paper-${v}" value="${v}"${d.paper===+v?' checked':''}>${n}</label>`).join('')}</div></fieldset><fieldset id="pwdbox"${typeOf(d)==='PWD'?' hidden':''}><legend>Where’s the PWD toilet? (optional)</legend><div class="seg quickseg">${Object.entries(FORPWD).map(([v,n])=>`<label><input type="radio" name="pwdq" id="pwdq-${v}" value="${v}"${d.pwdq===+v?' checked':''}>${n}</label>`).join('')}</div></fieldset><fieldset id="gotbox"><legend>Tap everything it has (optional)</legend><div class="tick has">${TICK.map(([k,n])=>`<label${asks(k,typeOf(d))?'':' hidden'}><input type="checkbox" name="has" id="has-${k}" value="${k}"${d.got.includes(k)?' checked':''}>${n}</label>`).join('')}<label><input type="checkbox" name="has" id="has-none" value="none"${d.got.includes('none')?' checked':''}>None of these</label></div></fieldset>`;
+const gotIn=d=>`<fieldset><legend>Where’s the tissue? (optional)</legend><div class="seg quickseg">${Object.entries(PAPER).slice(0,3).map(([v,n])=>`<label><input type="radio" name="paper" id="paper-${v}" value="${v}"${d.paper===+v?' checked':''}>${n}</label>`).join('')}</div></fieldset><fieldset id="pwdbox"${typeOf(d)==='PWD'?' hidden':''}><legend>Anything for PWDs? (optional)</legend><div class="tick has">${Object.entries(FORPWD).map(([k,n])=>`<label><input type="checkbox" name="forpwd" id="forpwd-${k}" value="${k}"${d.forpwd.includes(k)?' checked':''}>${n}</label>`).join('')}</div></fieldset><fieldset id="gotbox"><legend>Tap everything it has (optional)</legend><div class="tick has">${TICK.map(([k,n])=>`<label${asks(k,typeOf(d))?'':' hidden'}><input type="checkbox" name="has" id="has-${k}" value="${k}"${d.got.includes(k)?' checked':''}>${n}</label>`).join('')}<label><input type="checkbox" name="has" id="has-none" value="none"${d.got.includes('none')?' checked':''}>None of these</label></div></fieldset>`;
 // Remembers "looked, but saw nothing" separately from "skipped it".
 const gotFrom=has=>{if(!has)return[];const a=TICK.map(k=>k[0]).filter(k=>has[k]);return a.length?a:TICK.some(([k])=>has[k]===false)?['none']:[]};
 const radios=(name,o,on)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${name}" id="${name}-${v||'none'}" value="${v}"${on===v?' checked':''}>${n}</label>`).join('');
@@ -1183,11 +1184,11 @@ const add=()=>{if(gate({act:'add'})){best=picked=null;go('place',{id:null,room:n
   if(watch!=null)locate();else navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted'&&S.view==='place')locate()}).catch(()=>{})}};
 function rate(id){
   if(!gate({act:'rate',id}))return;const m=rooms.find(x=>x.id===id),r=revs.find(x=>x.room===id&&x.mine);
-  go('form',{id:m.spot,room:id,draft:{...blank,...r,got:gotFrom(r?.has),paper:paperOf(r?.has)<4?paperOf(r?.has):null,pwdq:pwdOf(r?.has)<4?pwdOf(r?.has):null,had:r?.has??null,fee:r?.fee??'',room:id,spot:m.spot}});quietCheck(m.spot);
+  go('form',{id:m.spot,room:id,draft:{...blank,...r,got:gotFrom(r?.has),paper:paperOf(r?.has)<4?paperOf(r?.has):null,forpwd:pwdFrom(r?.has),had:r?.has??null,fee:r?.fee??'',room:id,spot:m.spot}});quietCheck(m.spot);
 }
 const newroom=()=>{const id=S.id;if(gate({act:'newroom',id}))go('form',{room:null,draft:{...blank,spot:id,newRoom:true}}),quietCheck(id)};
 const addPhoto=id=>{if(gate({act:'open',id})){getJudge().catch(()=>{});getFinder().catch(()=>{});allowed().then(ok=>ok&&askWhere()).catch(()=>{});go('photo',{id:rooms.find(m=>m.id===id).spot,room:id,after:false})}};
-const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,flush:null,sink:null,paper:null,pwdq:null,had:null,access:'free',fee:'',text:'',anon:false,got:[]};
+const blank={name:'',place:'',type:null,layout:'',urinals:'',kind:'',pressure:null,clean:null,cond:null,flush:null,sink:null,paper:null,forpwd:[],had:null,access:'free',fee:'',text:'',anon:false,got:[]};
 function why(e){
   const m=String(e?.message||e);
   if(/fetch|network|load failed|timed? ?out|abort/i.test(m))return'That didn’t save. Check your internet and try again.';
@@ -1224,7 +1225,7 @@ async function save(){
   r.has=saw.length||d.got.includes('none')?Object.fromEntries(asked.map(k=>[k,saw.includes(k)])):null;
   // Skipping it keeps an older answer, unless it was a clear one that they just turned off.
   const tis=d.paper?{tissue:d.paper===1,tissueout:d.paper===2}:paperOf(d.had)>3?{tissue:d.had.tissue}:null;
-  const pw=typeOf(d)==='PWD'?null:d.pwdq?{pwd:d.pwdq===1,pwdcr:d.pwdq===2}:pwdOf(d.had)===4?{pwd:true}:null;
+  const pw=typeOf(d)==='PWD'?null:d.forpwd.length?{pwd:d.forpwd.includes('pwd'),pwdcr:d.forpwd.includes('pwdcr')}:null;
   if(tis||pw)r.has={...r.has,...tis,...pw};
   for(const k of['soap','lock'])r[k]=saw.includes(k);r.pwd=!!pw?.pwd;r.tissue=!!tis?.tissue;
   const at0=d.isNew?d:spots.find(x=>x.id===d.spot);r.near=!!(d.near||(at0&&(closeTo(at0)||wasAt(at0.id))));const had=user?.points;
@@ -1457,9 +1458,9 @@ document.addEventListener('input',e=>{
   }
   const d=S.draft;if(!d)return;
   if(t.name==='anon'){d.anon=t.value==='1';return}
-  if(t.name==='has'){
-    d.got=t.checked?t.value==='none'?['none']:[...d.got.filter(x=>x!=='none'),t.value]:d.got.filter(x=>x!==t.value);
-    document.querySelectorAll('[name=has]').forEach(x=>{x.checked=d.got.includes(x.value)});return;
+  if(t.name==='has'||t.name==='forpwd'){
+    const k=t.name==='has'?'got':'forpwd';d[k]=t.checked?t.value==='none'?['none']:[...d[k].filter(x=>x!=='none'),t.value]:d[k].filter(x=>x!==t.value);
+    document.querySelectorAll(`[name=${t.name}]`).forEach(x=>{x.checked=d[k].includes(x.value)});return;
   }
   if(t.type==='radio')d[t.name]=['kind','type','layout','urinals'].includes(t.name)?t.value:+t.value;else d[t.id]=t.type==='checkbox'?t.checked:t.value;
   if((t.name==='type'||t.name==='layout')&&$('ubox'))$('ubox').hidden=!canUrinal(d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type,d.layout);
