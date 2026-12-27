@@ -41,7 +41,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.24.5';
+const VERSION='0.24.6';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -985,6 +985,23 @@ const DROP='<svg width="52" height="62" viewBox="0 0 40 48" aria-hidden="true"><
 const nearBox=(d,s)=>user?.points==null||d.near||(s?wasAt(s.id)||closeTo(s):false)||!s?'':`<div class="card" id="nearbox"><b>Are you there now?</b><p>Ratings you make there count for your rank.</p><div class="acts"><button type="button" data-here="${esc(s.id)}">Yes, check my location</button></div></div>`;
 // The questions people can skip are rolled up at first, and unroll like a sheet of paper. It only stays open for the rating it was opened in.
 let unrolled=null;
+// Phones throw away a tap if the page is still gliding or the finger slips a little, so this heading listens for the finger itself.
+let press=null,fed=-1e9,glideAt={y:0,t:0,v:0,was:0};
+$('panel').addEventListener('scroll',()=>{const y=$('panel').scrollTop,t=performance.now();const v=Math.abs(y-glideAt.y)/Math.max(1,t-glideAt.t);glideAt={y,t,v,was:t-glideAt.t<100?glideAt.v:0}},{passive:true});
+document.addEventListener('touchstart',e=>{
+  const b=e.touches.length===1&&e.target.closest?.('button.extras'),f=e.touches[0];
+  // Still moving fast means they only meant to stop it. The sheet's own opening and closing also moves the page, so that doesn't count.
+  const n=performance.now(),gliding=n-fed>700&&n-glideAt.t<100&&Math.min(glideAt.v,glideAt.was)>.5;
+  press=b&&!gliding?{b,x:f.clientX,y:f.clientY,t:performance.now()}:null;
+},{passive:true});
+document.addEventListener('touchmove',e=>{const f=e.touches[0];if(press&&Math.hypot(f.clientX-press.x,f.clientY-press.y)>14)press=null},{passive:true});
+document.addEventListener('touchcancel',()=>{press=null},{passive:true});
+document.addEventListener('touchend',e=>{
+  const w=press;press=null;if(!w||!w.b.isConnected||performance.now()-w.t>800)return;
+  if(e.cancelable)e.preventDefault();fed=performance.now();
+  if(document.activeElement?.matches('input,textarea'))document.activeElement.blur();
+  extras(w.b.getAttribute('aria-expanded')!=='true');
+},{passive:false});
 function extras(on){
   const x=$('extras'),b=document.querySelector('button.extras'),c=x.querySelector('.curl'),from=x.hidden?0:x.offsetHeight;unrolled=on?S.draft:null;
   for(const e of[x,c])e.getAnimations?.().forEach(a=>a.cancel());b.setAttribute('aria-expanded',on);
@@ -1443,7 +1460,7 @@ document.addEventListener('click',e=>{
     signout:async()=>{await store.signOut();user=null;known.clear();await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug,
 back:()=>go('list',{id:null,room:null}),tools:foldTools,share,sharesite:shareSite,emergency,nownext:()=>{turn=(turn+1)%hurry.length;nowPick()},nowclose:()=>$('now').close(),clear:()=>{$('q').value='';setPref('who','any');go('list',{q:'',fil:[]})},
-    extras:()=>extras(b.getAttribute('aria-expanded')!=='true'),cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
+    extras:()=>{if(performance.now()-fed>600)extras(b.getAttribute('aria-expanded')!=='true')},cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
     ranks,topmonth:()=>topRaters(true),topall:()=>topRaters(false),ranksclose:()=>$('ranks').close(),here,keepspot:()=>here(true),retry:()=>jobs.filter(j=>j.bad).forEach(runJob),drop:()=>{jobs=jobs.filter(j=>!j.bad);pill()}
   })[D.act]?.();
 });
