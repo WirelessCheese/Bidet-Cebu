@@ -41,7 +41,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.23.2';
+const VERSION='0.23.3';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
