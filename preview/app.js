@@ -13,7 +13,7 @@ const PAPER={1:'In the stall',2:'Outside',3:'None'};
 // Older ratings only had one Tissue tick, so 4 is "ticked, but not where" and 5 is "not ticked", which often meant it was outside.
 const paperOf=h=>h?.tissueout?2:h?.tissue===true?(h.tissueout===false?1:4):h?.tissue===false?(h.tissueout===false?3:5):null;
 // What's there for PWDs. Also two answers: pwd (a stall inside this CR) and pwdcr (a separate CR they saw nearby).
-const FORPWD={1:'PWD stall',2:'PWD CR',3:'None seen'};
+const FORPWD={1:'In this CR',2:'Separate',3:'None seen'};
 // 4 is the older "PWD friendly" tick, which could mean either. Leaving that one empty said nothing.
 const pwdOf=h=>h?.pwdcr?2:h?.pwd===true?(h.pwdcr===false?1:4):h?.pwd===false&&h.pwdcr===false?3:null;
 // Only asked where it makes sense.
@@ -40,7 +40,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.23.0';
+const VERSION='0.23.1';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -652,7 +652,7 @@ ${!p.wait&&user?.admin&&p.badge!=='admin'?`<div class="card" style="margin-top:1
 <h3>Ratings</h3>${list.length?list.map(r=>{const m=rooms.find(x=>x.id===r.room),s=spots.find(x=>x.id===m?.spot);return s?`<button class="row" data-room="${esc(m.id)}">${badge(stat({id:null,r:[r]}))}<span class="grow"><b>${esc(s.name)}</b><small>${dry(r)}${esc([roomName(m),day(r.at),r.vouches?r.vouches+(r.vouches==1?' vouch':' vouches'):'',r.anon&&'anonymous, only you see it here'].filter(Boolean).join(' · '))}</small>${r.text?`<span class="q">${esc(r.text)}</span>`:''}</span></button>`:''}).join(''):'<p>No ratings yet.</p>'}`;
 }
 function got(t){
-  const names=v=>TICK.filter(([k])=>t.have[k]===v&&asks(k,t.type)).map(([,n],i)=>i?n.toLowerCase():n).join(', '),yes=[t.paper===1?'Tissue in the stall':t.paper===4?'Tissue':'',names(true),t.pwd===1?'PWD stall':t.pwd===4?'PWD friendly':''].filter(Boolean).map((n,i)=>i&&!/^PWD/.test(n)?n[0].toLowerCase()+n.slice(1):n).join(', '),own=rooms.some(m=>m.spot===t.spot&&m.type==='PWD'),no=[names(false),t.pwd===3&&!own?'PWD stall or CR':''].filter(Boolean).join(', '),near=t.pwd===2&&!own;
+  const names=v=>TICK.filter(([k])=>t.have[k]===v&&asks(k,t.type)).map(([,n],i)=>i?n.toLowerCase():n).join(', '),yes=[t.paper===1?'Tissue in the stall':t.paper===4?'Tissue':'',names(true),t.pwd===1?'PWD toilet':t.pwd===4?'PWD friendly':''].filter(Boolean).map((n,i)=>i&&!/^PWD/.test(n)?n[0].toLowerCase()+n.slice(1):n).join(', '),own=rooms.some(m=>m.spot===t.spot&&m.type==='PWD'),no=[names(false),t.pwd===3&&!own?'PWD toilet':''].filter(Boolean).join(', '),near=t.pwd===2&&!own;
   return`<div class="got">${yes||no||t.paper||t.pwd?(yes?`<p><b>Has:</b> ${yes}</p>`:'')+(no?`<p class="no"><b>Not seen:</b> ${no}</p>`:'')+(near?`<p class="pwdnear">${sign('PWD',19)}There’s also a separate PWD CR here.</p>`:''):'<small>No one has said what’s here yet.</small>'}</div>`;
 }
 const ago=t=>{const d=Math.floor((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/864e5+.01);return d<1?'today':d<2?'yesterday':d<14?d+' days ago':d<60?Math.floor(d/7)+' weeks ago':d<730?Math.floor(d/30.4)+' months ago':Math.floor(d/365)+' years ago'};
@@ -893,7 +893,7 @@ function edit(){
 const whereIn=(p,place,type)=>`<label class="f">Where is the CR? (optional)<input type="text" id="${p}place" maxlength="140" value="${esc(place)}" placeholder="3rd floor, beside the food court"></label>
 <fieldset><legend>Which CR did you use?</legend><div class="seg signs">${Object.entries(TYPE).map(([v,n])=>`<label><input type="radio" name="${p}type" id="${p}type-${v||'none'}" value="${v}"${type===v?' checked':''}>${sign(v,38)}<span>${n}</span></label>`).join('')}</div><div class="ends"><span>Men’s and women’s are separate? Pick only the one you used. The other can be added as its own CR.</span></div></fieldset>`;
 const typeOf=d=>d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type;
-const gotIn=d=>`<fieldset><legend>Where’s the tissue? (optional)</legend><div class="seg quickseg">${Object.entries(PAPER).slice(0,3).map(([v,n])=>`<label><input type="radio" name="paper" id="paper-${v}" value="${v}"${d.paper===+v?' checked':''}>${n}</label>`).join('')}</div></fieldset><fieldset id="pwdbox"${typeOf(d)==='PWD'?' hidden':''}><legend>Anything for PWDs? (optional)</legend><div class="seg quickseg">${Object.entries(FORPWD).map(([v,n])=>`<label><input type="radio" name="pwdq" id="pwdq-${v}" value="${v}"${d.pwdq===+v?' checked':''}>${n}</label>`).join('')}</div></fieldset><fieldset id="gotbox"><legend>Tap everything it has (optional)</legend><div class="tick has">${TICK.map(([k,n])=>`<label${asks(k,typeOf(d))?'':' hidden'}><input type="checkbox" name="has" id="has-${k}" value="${k}"${d.got.includes(k)?' checked':''}>${n}</label>`).join('')}<label><input type="checkbox" name="has" id="has-none" value="none"${d.got.includes('none')?' checked':''}>None of these</label></div></fieldset>`;
+const gotIn=d=>`<fieldset><legend>Where’s the tissue? (optional)</legend><div class="seg quickseg">${Object.entries(PAPER).slice(0,3).map(([v,n])=>`<label><input type="radio" name="paper" id="paper-${v}" value="${v}"${d.paper===+v?' checked':''}>${n}</label>`).join('')}</div></fieldset><fieldset id="pwdbox"${typeOf(d)==='PWD'?' hidden':''}><legend>Where’s the PWD toilet? (optional)</legend><div class="seg quickseg">${Object.entries(FORPWD).map(([v,n])=>`<label><input type="radio" name="pwdq" id="pwdq-${v}" value="${v}"${d.pwdq===+v?' checked':''}>${n}</label>`).join('')}</div></fieldset><fieldset id="gotbox"><legend>Tap everything it has (optional)</legend><div class="tick has">${TICK.map(([k,n])=>`<label${asks(k,typeOf(d))?'':' hidden'}><input type="checkbox" name="has" id="has-${k}" value="${k}"${d.got.includes(k)?' checked':''}>${n}</label>`).join('')}<label><input type="checkbox" name="has" id="has-none" value="none"${d.got.includes('none')?' checked':''}>None of these</label></div></fieldset>`;
 // Remembers "looked, but saw nothing" separately from "skipped it".
 const gotFrom=has=>{if(!has)return[];const a=TICK.map(k=>k[0]).filter(k=>has[k]);return a.length?a:TICK.some(([k])=>has[k]===false)?['none']:[]};
 const radios=(name,o,on)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${name}" id="${name}-${v||'none'}" value="${v}"${on===v?' checked':''}>${n}</label>`).join('');
