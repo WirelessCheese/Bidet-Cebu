@@ -41,7 +41,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.24.6';
+const VERSION='0.24.7';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -983,6 +983,28 @@ ${map.getCenter().distanceTo(HOME)>60000?'':`<h3>Jump to an area</h3><div class=
 const DROP='<svg width="52" height="62" viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2C27 12 37 20 37 30a17 17 0 0 1-34 0C3 20 13 12 20 2z"/></svg>';
 // Only offered when it would change something.
 const nearBox=(d,s)=>user?.points==null||d.near||(s?wasAt(s.id)||closeTo(s):false)||!s?'':`<div class="card" id="nearbox"><b>Are you there now?</b><p>Ratings you make there count for your rank.</p><div class="acts"><button type="button" data-here="${esc(s.id)}">Yes, check my location</button></div></div>`;
+// Shows or hides questions gently: the old one fades away, the rest glides to its new place, and the new one fades in.
+function swap(list,also){
+  list=list.filter(([el,on])=>el&&(el.hidden||!!el.bye)===on);const box=list[0]?.[0].parentElement;
+  if(!list.length||still.matches||!box.animate||!box.offsetHeight){for(const[el,on]of list)el.hidden=!on;also?.();return}
+  const kids=()=>[...box.children].filter(k=>!k.hidden&&!k.bye),top=k=>k.getBoundingClientRect().top,was=new Map(kids().map(k=>[k,top(k)])),x=box.closest('#extras'),h=x?.offsetHeight;
+  const go={duration:320,easing:'cubic-bezier(.25,.8,.3,1)'},fresh1=[];
+  for(const k of box.children){k.move?.cancel();k.move=null}
+  for(const[el,on]of list){
+    if(on){el.bye?.cancel();el.bye=null;el.style.cssText='';el.hidden=false;fresh1.push(el);continue}
+    const y=el.offsetTop,w=el.offsetWidth,l=el.offsetLeft;el.gone=[y,l,w];
+  }
+  for(const[el,on]of list)if(!on){
+    const[y,l,w]=el.gone;el.style.cssText=`position:absolute;top:${y}px;left:${l}px;width:${w}px;pointer-events:none`;
+    const f=el.bye=el.animate([{opacity:1},{opacity:0}],{duration:110,easing:'ease-out',fill:'forwards'});f.onfinish=()=>{if(el.bye!==f)return;el.hidden=true;el.bye=null;f.cancel();el.style.cssText=''};
+  }
+  also?.();
+  for(const k of kids()){
+    if(fresh1.includes(k)){k.move=k.animate([{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],{duration:240,delay:90,easing:'ease-out',fill:'backwards'});continue}
+    const d=(was.get(k)??top(k))-top(k);if(Math.abs(d)>.5)k.move=k.animate([{transform:`translateY(${d}px)`},{transform:'none'}],go);
+  }
+  if(x&&x.offsetHeight!==h)x.animate([{height:h+'px'},{height:x.offsetHeight+'px'}],go);
+}
 // The questions people can skip are rolled up at first, and unroll like a sheet of paper. It only stays open for the rating it was opened in.
 let unrolled=null;
 // Phones throw away a tap if the page is still gliding or the finger slips a little, so this heading listens for the finger itself.
@@ -1484,7 +1506,7 @@ document.addEventListener('input',e=>{
   if(t.id==='xy'){const m=t.value.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);if(m){onMap(+m[1],+m[2])?(say(''),glide([+m[1],+m[2]],18)):say('Those coordinates don’t look right.')}return}
   if(t.name==='showrank'){const on=t.value==='yes';user.hide_rank=!on;store.showRank(on).then(refresh).catch(e=>{user.hide_rank=on;oops('rank',e);if(S.view==='settings')draw();say(why(e))});return}
   if(t.name?.startsWith('set-')){setPref(t.name.slice(4),t.value);theme();return}
-  if(S.view==='edit'){if(t.id==='ename')S.ed.name=t.value;if(t.id==='eplace')S.ed.place=t.value;if(/^e(type|layout|urinals)$/.test(t.name)){S.ed[t.name.slice(1)]=t.value;$('ubox').hidden=!canUrinal(S.ed.type,S.ed.layout)}return}
+  if(S.view==='edit'){if(t.id==='ename')S.ed.name=t.value;if(t.id==='eplace')S.ed.place=t.value;if(/^e(type|layout|urinals)$/.test(t.name)){S.ed[t.name.slice(1)]=t.value;swap([[$('ubox'),canUrinal(S.ed.type,S.ed.layout)]])}return}
   if(S.view==='hours'){if(t.name==='hmode'){S.hr.mode=t.value;$('times').hidden=t.value==='all'}if(t.id==='hopen')S.hr.open=t.value;if(t.id==='hclose')S.hr.close=t.value;return}
   if(S.view==='photo'){if(t.name==='anon')S.pic.anon=t.value==='1';return}
   if(S.view==='account'){
@@ -1501,11 +1523,9 @@ document.addEventListener('input',e=>{
     document.querySelectorAll(`[name=${t.name}]`).forEach(x=>{x.checked=d[k].includes(x.value)});return;
   }
   if(t.type==='radio')d[t.name]=['kind','type','layout','urinals'].includes(t.name)?t.value:+t.value;else d[t.id]=t.type==='checkbox'?t.checked:t.value;
-  if((t.name==='type'||t.name==='layout')&&$('ubox'))$('ubox').hidden=!canUrinal(d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type,d.layout);
-  if(t.name==='type'){for(const[k]of TICK)$('has-'+k).parentElement.hidden=!asks(k,d.type);$('pwdbox').hidden=d.type==='PWD'}
-  if(t.name==='kind')$('refillbox').hidden=d.kind!=='tabo';
-  if(t.name==='kind')for(const k of['pressure','cond'])document.querySelector(`[data-r=${k}]`).hidden=!hosed(d.kind);
-  if(t.id==='access')$('feebox').hidden=t.value!=='paid';
+  if(t.name==='type'||t.name==='layout')swap([[$('ubox'),canUrinal(d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type,d.layout)],...(t.name==='type'?[[$('pwdbox'),d.type!=='PWD']]:[])],()=>{if(t.name==='type')for(const[k]of TICK)$('has-'+k).parentElement.hidden=!asks(k,d.type)});
+  if(t.name==='kind')swap([[$('refillbox'),d.kind==='tabo'],...['pressure','cond'].map(k=>[document.querySelector(`[data-r=${k}]`),hosed(d.kind)])]);
+  if(t.id==='access')swap([[$('feebox'),t.value==='paid']]);
 });
 document.addEventListener('change',async e=>{
   if(e.target.id==='zipfile'){const z=e.target.files[0];if(z)putBack(z);return}

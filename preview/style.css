@@ -342,3 +342,4 @@ button.extras:focus-visible{outline-offset:-4px}button.extras{transition:transfo
 .extras b,.extras small{display:block}.extras small{font-weight:500;margin-top:2px}.extras svg{flex:none;transition:transform .42s cubic-bezier(.3,1.7,.5,1)}.extras[aria-expanded=true] svg{transform:rotate(180deg)}
 #extras{position:relative;overflow:hidden}.sheet{--fill:var(--bg);display:grid;gap:18px;padding:8px 16px 18px}.sheet .tick.has label{padding-inline:2px;font-size:15px;letter-spacing:-.01em}
 .curl{position:absolute;left:0;right:0;bottom:0;opacity:0;pointer-events:none;background:linear-gradient(#0000,#0004 18%,#fff3 45%,#fff1 60%,#0005)}
+form,.sheet{position:relative}
