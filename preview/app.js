@@ -41,7 +41,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.24.2';
+const VERSION='0.24.3';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -180,7 +180,7 @@ const still=matchMedia('(prefers-reduced-motion:reduce)');
 const pop=(el,delay=0,big=1.08)=>{if(el&&!still.matches)el.animate?.([{scale:1},{scale:.88,offset:.28},{scale:big,offset:.62},{scale:.98,offset:.82},{scale:1}],{duration:340,delay,easing:'ease-out'})};
 // Buttons are often redrawn by the tap itself, so pop the new copy of the same button.
 document.addEventListener('click',e=>{
-  const b=e.target.closest('button,.acts a');if(!b||b.id==='grip')return;last=b;
+  const b=e.target.closest('button,.acts a');if(!b||b.id==='grip'||b.classList.contains('extras'))return;last=b;
   const d=Object.entries(b.dataset)[0],key=b.id?'#'+b.id:d&&`[data-${d[0]}="${CSS.escape(d[1])}"]`,vouched=b.dataset.vouch&&b.getAttribute('aria-pressed')==='false';
   requestAnimationFrame(()=>{const x=b.isConnected?b:key&&document.querySelector(key);pop(x);if(x&&vouched&&x.getAttribute('aria-pressed')==='true')splash(x)});
 },true);
