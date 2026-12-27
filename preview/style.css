@@ -333,3 +333,9 @@ input[type=time]{-webkit-appearance:none;appearance:none;display:block;text-alig
 .appbar img{flex:none;border-radius:11px}.appbar b,.appbar small{display:block;line-height:1.3}.appbar small{font-weight:500}
 .pwdnear .sign{display:inline-block;vertical-align:-3px;margin-inline-end:6px}
 #pwdbox .has>label:last-child{grid-column:1/-1;min-height:46px}
+/* Pop-ups start on their text, so no button gets an outline by itself. Tabbing with a keyboard still shows it. */
+dialog [autofocus]{outline:0}
+/* The questions people can skip */
+#extras{display:grid;gap:18px}#extras[hidden]{display:none}
+button.extras{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:14px 18px;border-radius:20px}
+.extras b,.extras small{display:block}.extras small{font-weight:500;margin-top:2px}.extras svg{flex:none;transition:transform .28s}.extras[aria-expanded=true] svg{transform:rotate(180deg)}
