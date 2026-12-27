@@ -338,7 +338,7 @@ dialog [autofocus]{outline:0}
 /* The questions people can skip: one sheet that unrolls from its own heading */
 .roll{background:var(--fill);border-radius:24px;overflow:hidden}
 button.extras{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:14px 16px;border-radius:24px;background:none;box-shadow:none}
-button.extras:focus-visible{outline-offset:-4px}button.extras:not(.go):active{transform:none}
-.extras b,.extras small{display:block}.extras small{font-weight:500;margin-top:2px}.extras svg{flex:none;transition:transform .3s}.extras[aria-expanded=true] svg{transform:rotate(180deg)}
+button.extras:focus-visible{outline-offset:-4px}button.extras{transition:transform .26s ease-out}button.extras:not(.go):active{transform:scale(.975);transition-duration:.1s}
+.extras b,.extras small{display:block}.extras small{font-weight:500;margin-top:2px}.extras svg{flex:none;transition:transform .42s cubic-bezier(.3,1.7,.5,1)}.extras[aria-expanded=true] svg{transform:rotate(180deg)}
 #extras{position:relative;overflow:hidden}.sheet{--fill:var(--bg);display:grid;gap:18px;padding:8px 16px 18px}.sheet .tick.has label{padding-inline:2px;font-size:15px;letter-spacing:-.01em}
 .curl{position:absolute;left:0;right:0;bottom:0;opacity:0;pointer-events:none;background:linear-gradient(#0000,#0004 18%,#fff3 45%,#fff1 60%,#0005)}
