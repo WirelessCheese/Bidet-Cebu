@@ -41,7 +41,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.24.1';
+const VERSION='0.24.2';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -978,30 +978,33 @@ ${map.getCenter().distanceTo(HOME)>60000?'':`<h3>Jump to an area</h3><div class=
 const DROP='<svg width="52" height="62" viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2C27 12 37 20 37 30a17 17 0 0 1-34 0C3 20 13 12 20 2z"/></svg>';
 // Only offered when it would change something.
 const nearBox=(d,s)=>user?.points==null||d.near||(s?wasAt(s.id)||closeTo(s):false)||!s?'':`<div class="card" id="nearbox"><b>Are you there now?</b><p>Ratings you make there count for your rank.</p><div class="acts"><button type="button" data-here="${esc(s.id)}">Yes, check my location</button></div></div>`;
-// The questions people can skip stay folded, unless they opened them last time or already answered some.
-const filled=d=>!!(d.layout||d.urinals||d.flush||d.sink||d.forpwd.length||d.got.length||d.access!=='free'||d.text);
-function extras(on=$('extras').hidden){
-  const x=$('extras'),b=document.querySelector('button.extras');x.getAnimations?.().forEach(a=>a.cancel());b.setAttribute('aria-expanded',on);
+// The questions people can skip are rolled up at first, and unroll like a sheet of paper. It only stays open for the rating it was opened in.
+let unrolled=null;
+function extras(on){
+  const x=$('extras'),b=document.querySelector('button.extras'),c=x.querySelector('.curl'),from=x.hidden?0:x.offsetHeight;unrolled=on?S.draft:null;
+  for(const e of[x,c])e.getAnimations?.().forEach(a=>a.cancel());b.setAttribute('aria-expanded',on);
   if(still.matches||!x.animate){x.hidden=!on;return}
-  x.hidden=false;const shut={height:0,opacity:0,marginTop:'-18px'},wide={height:x.offsetHeight+'px',opacity:1,marginTop:0};x.style.overflow='hidden';
-  const m=x.animate(on?[shut,wide]:[wide,shut],{duration:on?320:240,easing:'cubic-bezier(.3,.8,.3,1)'});m.onfinish=()=>{x.style.overflow='';x.hidden=!on};
+  x.hidden=false;const o={duration:on?460:300,easing:'cubic-bezier(.35,.6,.25,1)'},full=x.offsetHeight;
+  x.animate([{height:from+'px'},{height:(on?full:0)+'px'}],o).onfinish=()=>{x.hidden=!on};
+  // The rolled part gets thinner as the sheet comes out, and thicker as it goes back.
+  const thick={height:'34px',opacity:1},thin={height:'10px',opacity:0};c.animate(on?[thick,{height:'18px',opacity:1,offset:.75},thin]:[thin,{height:'20px',opacity:1,offset:.2},thick],o);
 }
 function form(){
   const d=S.draft,opt=(k,o)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${d[k]===v?' checked':''}>${n}</label>`).join('');
-  const m=rooms.find(x=>x.id===d.room),s=spots.find(x=>x.id===d.spot),open1=pref('extras','')==='1'||filled(d);
+  const m=rooms.find(x=>x.id===d.room),s=spots.find(x=>x.id===d.spot),open1=unrolled===d;
   return`<form id="form" novalidate><h2 class="t">${d.isNew?'Rate the new place':'Rate '+esc(s?.name)}</h2>
 ${d.isNew?`<label class="f">Name of the place<input type="text" id="name" maxlength="80" value="${esc(d.name)}" placeholder="Mall, café or building"></label>`:''}
 ${d.newRoom?placeIn('',d.place)+typeIn('',d.type):`<p class="card">${esc([roomName(m),...labels(m)].join(' · '))}</p>`}
 <fieldset><legend>What do you wash with?</legend><div class="seg two">${opt('kind',KIND)}</div><div class="ends"><span>A bidet hose hangs beside the toilet and you hold the sprayer. Built in means it sprays from the seat or bowl.</span></div></fieldset>
 ${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(d.kind)?' hidden':''}><legend>${n}</legend><div class="seg drops">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="${k}" id="${k}-${i}" value="${i}"${d[k]===i?' checked':''}>${DROP}<span>${i}</span></label>`).join('')}</div><div class="ends"><span>${lo}</span><span>${hi}</span></div></fieldset>`).join('')}
 ${paperIn(d)}
-<button type="button" class="extras" data-act="extras" aria-expanded="${open1}" aria-controls="extras"><span><b>Add more details</b><small>Optional, but it really helps the next person.</small></span><svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-<div id="extras"${open1?'':' hidden'}>${d.newRoom||!m?.layout?layoutIn('',d.newRoom?d.type:m?.type,d.layout,d.urinals):canUrinal(m.type,m.layout)&&m.urinals==null?layoutIn('',m.type,m.layout,d.urinals,true):''}
+<div class="roll"><button type="button" class="extras" data-act="extras" aria-expanded="${open1}" aria-controls="extras"><span><b>Add more details</b><small>Optional, but it really helps the next person.</small></span><svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div id="extras"${open1?'':' hidden'}><div class="sheet">${d.newRoom||!m?.layout?layoutIn('',d.newRoom?d.type:m?.type,d.layout,d.urinals):canUrinal(m.type,m.layout)&&m.urinals==null?layoutIn('',m.type,m.layout,d.urinals,true):''}
 ${QUICK.map(([k,q,,o])=>`<fieldset><legend>${q} (optional)</legend><div class="seg quickseg">${[5,3,1].map(v=>`<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${d[k]===v?' checked':''}>${o[v]}</label>`).join('')}</div></fieldset>`).join('')}
 ${gotIn(d)}
 <label class="f">Who can use it?<select id="access">${Object.entries(ACCESS).map(([v,n])=>`<option value="${v}"${d.access===v?' selected':''}>${n}</option>`).join('')}</select></label>
 <label class="f" id="feebox"${d.access==='paid'?'':' hidden'}>Fee in pesos<input type="number" id="fee" min="0" max="999" inputmode="numeric" value="${esc(d.fee)}"></label>
-<label class="f">Comment (optional)<textarea id="text" rows="3" maxlength="400">${esc(d.text)}</textarea></label></div>
+<label class="f">Comment (optional)<textarea id="text" rows="3" maxlength="400">${esc(d.text)}</textarea></label></div><i class="curl"></i></div></div>
 ${nearBox(d,s)}<fieldset><legend>Post as</legend>${postAs(d.anon)}<div class="ends"><span>Anonymous ratings show a random nickname and don’t count for your rank. Only the app’s admin can see who posted them.</span></div></fieldset>
 <div class="acts" style="margin:0"><button class="go" id="save">Save rating</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
 }
@@ -1433,7 +1436,7 @@ document.addEventListener('click',e=>{
     signout:async()=>{await store.signOut();user=null;known.clear();await refresh();go('list',{id:null})},mine:()=>locate(),nearest:()=>{S.near=!S.near;if(S.near&&!me)locate();draw()},
     debug,
 back:()=>go('list',{id:null,room:null}),tools:foldTools,share,sharesite:shareSite,emergency,nownext:()=>{turn=(turn+1)%hurry.length;nowPick()},nowclose:()=>$('now').close(),clear:()=>{$('q').value='';setPref('who','any');go('list',{q:'',fil:[]})},
-    extras:()=>{const on=b.getAttribute('aria-expanded')!=='true';setPref('extras',on?'1':'0');extras(on)},cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
+    extras:()=>extras(b.getAttribute('aria-expanded')!=='true'),cancel:()=>{S.draft=null;undo()},keep:()=>{const y=$('panel').scrollTop;S.sure=null;draw();$('panel').scrollTop=y},
     ranks,topmonth:()=>topRaters(true),topall:()=>topRaters(false),ranksclose:()=>$('ranks').close(),here,keepspot:()=>here(true),retry:()=>jobs.filter(j=>j.bad).forEach(runJob),drop:()=>{jobs=jobs.filter(j=>!j.bad);pill()}
   })[D.act]?.();
 });
