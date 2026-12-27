@@ -6,7 +6,7 @@ const KIND={spray:'Bidet hose',built:'Built into toilet',tabo:'Tabo only',none:'
 const ACCESS={free:'Free for anyone',customer:'Customers only',paid:'Pay to use'};
 // Three quick choices, which people can skip. They count toward the score like the ones below.
 const QUICK=[['flush','Does it flush?','Flush',{5:'Good',3:'Weak',1:'Broken'}],['sink','Sink water?','Sink water',{5:'Good',3:'Weak',1:'None'}]];
-const RATE=[['pressure','Bidet pressure','Trickle','Power wash'],['clean','Cleanliness','Avoid','Spotless'],['cond','Bidet condition','Broken or leaking','Like new']];
+const RATE=[['pressure','Bidet pressure','Trickle','Power wash'],['cond','Bidet condition','Broken or leaking','Like new'],['clean','Cleanliness','Avoid','Spotless']];
 const TICK=[['soap','Soap'],['sanitizer','Hand sanitizer'],['napkin','Sanitary napkins'],['lock','Door locks']];
 // Where the tissue is. Saved as two answers: tissue (in the stall) and tissueout (outside it).
 const PAPER={1:'In the stall',2:'Outside',3:'None'};
@@ -41,7 +41,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.24.7';
+const VERSION='0.24.8';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -1041,7 +1041,7 @@ ${d.isNew?`<label class="f">Name of the place<input type="text" id="name" maxlen
 ${d.newRoom?placeIn('',d.place)+typeIn('',d.type):`<p class="card">${esc([roomName(m),...labels(m)].join(' · '))}</p>`}
 <fieldset><legend>What do you wash with?</legend><div class="seg two">${opt('kind',KIND)}</div><div class="ends"><span>A bidet hose hangs beside the toilet and you hold the sprayer. Built in means it sprays from the seat or bowl.</span></div></fieldset>
 ${refillIn(d)}
-${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&d.kind&&!hosed(d.kind)?' hidden':''}><legend>${n}</legend><div class="seg drops">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="${k}" id="${k}-${i}" value="${i}"${d[k]===i?' checked':''}>${DROP}<span>${i}</span></label>`).join('')}</div><div class="ends"><span>${lo}</span><span>${hi}</span></div></fieldset>`).join('')}
+${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&!hosed(d.kind)?' hidden':''}><legend>${n}</legend><div class="seg drops">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="${k}" id="${k}-${i}" value="${i}"${d[k]===i?' checked':''}>${DROP}<span>${i}</span></label>`).join('')}</div><div class="ends"><span>${lo}</span><span>${hi}</span></div></fieldset>`).join('')}
 ${paperIn(d)}
 <div class="roll"><button type="button" class="extras" data-act="extras" aria-expanded="${open1}" aria-controls="extras"><span><b>Add more details</b><small>Optional, but it really helps the next person.</small></span><svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <div id="extras"${open1?'':' hidden'}><div class="sheet">${d.newRoom||!m?.layout?layoutIn('',d.newRoom?d.type:m?.type,d.layout,d.urinals):canUrinal(m.type,m.layout)&&m.urinals==null?layoutIn('',m.type,m.layout,d.urinals,true):''}
