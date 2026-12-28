@@ -29,7 +29,7 @@ const SIGN={Men:MAN,Women:WOMAN,'All-gender':`<svg width="9.5" height="32" viewB
 const sign=(type,h=22)=>SIGN[type]?`<svg class="sign" width="${h*.625}" height="${h}" viewBox="0 0 20 32" fill="currentColor" aria-hidden="true">${SIGN[type]}</svg>`:'';
 const LAYOUT={private:'Private room',shared:'Shared','':'Not sure'};
 const YESNO={yes:'Yes',no:'No','':'Not sure'};
-const canUrinal=(type,layout)=>layout==='shared'&&(type==='Men'||type==='All-gender');
+const canUrinal=type=>type==='Men'||type==='All-gender';
 const yn=b=>b===true?'yes':b===false?'no':'',bool=v=>v==='yes'?true:v==='no'?false:null;
 const labels=m=>[m.layout&&LAYOUT[m.layout],m.urinals===true&&'Urinals',m.urinals===false&&'No urinals'].filter(Boolean);
 // Each kind of report only offers reasons that make sense for it.
@@ -41,7 +41,7 @@ const RANKS=[[1,'Utot Rookie'],[5,'Tubol Warrior'],[10,'Tabo Master'],[20,'Kalib
 const rankNo=n=>RANKS.filter(x=>n!=null&&+n>=x[0]).length,rankName=n=>RANKS[rankNo(n)-1]?.[1]||'';
 const rankOf=x=>x.anon||!x.author?'':rankName(revs.find(r=>!r.anon&&r.author===x.author)?.points);
 const FIL=[['bidet','Has a bidet'],['open','Open now'],['strong','Strong water'],['clean','Clean'],['free','Free'],['pwd','PWD'],['private','Private room'],['photo','Has photo']];
-const VERSION='0.24.8';
+const VERSION='0.25.0';
 let user=null,geo=[],me=null,watch=null,follow=false,best=null,timer=null,errors=[],spots=[],rooms=[],revs=[],pics=[],reps=[],busy=false,ready=false;
 let S={view:'list',id:null,room:null,q:'',fil:[],near:false,draft:null,prof:null};
 
@@ -904,8 +904,8 @@ const gotIn=d=>`<fieldset id="pwdbox"${typeOf(d)==='PWD'?' hidden':''}><legend>A
 // Remembers "looked, but saw nothing" separately from "skipped it".
 const gotFrom=has=>{if(!has)return[];const a=TICK.map(k=>k[0]).filter(k=>has[k]);return a.length?a:TICK.some(([k])=>has[k]===false)?['none']:[]};
 const radios=(name,o,on)=>Object.entries(o).map(([v,n])=>`<label><input type="radio" name="${name}" id="${name}-${v||'none'}" value="${v}"${on===v?' checked':''}>${n}</label>`).join('');
-const layoutIn=(p,type,layout,urinals,known)=>`${known?'':`<fieldset><legend>Private or shared? (optional)</legend><div class="seg">${radios(p+'layout',{...LAYOUT,private:'Private'},layout)}</div><div class="ends"><span>Private is one person at a time. Shared has several cubicles.</span></div></fieldset>`}
-<fieldset id="ubox"${canUrinal(type,layout)?'':' hidden'}><legend>Are there urinals? (optional)</legend><div class="seg">${radios(p+'urinals',YESNO,urinals)}</div></fieldset>`;
+const layoutIn=(p,type,layout,urinals,known,skip)=>`${known?'':`<fieldset><legend>Private or shared? (optional)</legend><div class="seg">${radios(p+'layout',{...LAYOUT,private:'Private'},layout)}</div><div class="ends"><span>Private is one person at a time. Shared has several cubicles.</span></div></fieldset>`}
+<fieldset id="ubox"${canUrinal(type)&&!skip?'':' hidden'}><legend>Any urinals? (optional)</legend><div class="seg">${radios(p+'urinals',YESNO,urinals)}</div></fieldset>`;
 function merge(){
   const g=S.mg,isSpot=g.kind==='spot',me0=isSpot?spots.find(x=>x.id===g.id):rooms.find(x=>x.id===g.id);if(!me0)return detail();
   const opts=isSpot?around(me0,1e7).filter(([s])=>s.id!==g.id).slice(0,12).map(([s,d])=>[s,s.name,d]):inSpot(me0.spot).filter(m=>m.id!==g.id).map(m=>[m,roomName(m)]);
@@ -1044,7 +1044,7 @@ ${refillIn(d)}
 ${RATE.map(([k,n,lo,hi])=>`<fieldset data-r="${k}"${k!=='clean'&&!hosed(d.kind)?' hidden':''}><legend>${n}</legend><div class="seg drops">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="${k}" id="${k}-${i}" value="${i}"${d[k]===i?' checked':''}>${DROP}<span>${i}</span></label>`).join('')}</div><div class="ends"><span>${lo}</span><span>${hi}</span></div></fieldset>`).join('')}
 ${paperIn(d)}
 <div class="roll"><button type="button" class="extras" data-act="extras" aria-expanded="${open1}" aria-controls="extras"><span><b>Add more details</b><small>Optional, but it really helps the next person.</small></span><svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-<div id="extras"${open1?'':' hidden'}><div class="sheet">${d.newRoom||!m?.layout?layoutIn('',d.newRoom?d.type:m?.type,d.layout,d.urinals):canUrinal(m.type,m.layout)&&m.urinals==null?layoutIn('',m.type,m.layout,d.urinals,true):''}
+<div id="extras"${open1?'':' hidden'}><div class="sheet">${d.newRoom||!m?.layout?layoutIn('',d.newRoom?d.type:m?.type,d.layout,d.urinals,false,!d.newRoom&&m?.urinals!=null):canUrinal(m.type)&&m.urinals==null?layoutIn('',m.type,m.layout,d.urinals,true):''}
 ${QUICK.map(([k,q,,o])=>`<fieldset><legend>${q} (optional)</legend><div class="seg quickseg">${[5,3,1].map(v=>`<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${d[k]===v?' checked':''}>${o[v]}</label>`).join('')}</div></fieldset>`).join('')}
 ${gotIn(d)}
 <label class="f">Who can use it?<select id="access">${Object.entries(ACCESS).map(([v,n])=>`<option value="${v}"${d.access===v?' selected':''}>${n}</option>`).join('')}</select></label>
@@ -1332,7 +1332,7 @@ async function act(fn,done,fail){
 }
 const saveEdit=()=>{
   const e=S.ed;if(e.kind==='spot'&&!e.name.trim())return say('The place needs a name.');
-  act(()=>e.kind==='spot'?store.editSpot(e.id,e.name):store.editRoom(e.id,e.place,e.type,e.layout||'',canUrinal(e.type,e.layout)?bool(e.urinals):null),()=>{undo();note('Saved.')},'edit');
+  act(()=>e.kind==='spot'?store.editSpot(e.id,e.name):store.editRoom(e.id,e.place,e.type,e.layout||'',canUrinal(e.type)?bool(e.urinals):null),()=>{undo();note('Saved.')},'edit');
 };
 const sendReport=()=>{
   const w=document.querySelector('[name=reason]:checked')?.value;if(!w)return say('Choose a reason.');
@@ -1506,7 +1506,7 @@ document.addEventListener('input',e=>{
   if(t.id==='xy'){const m=t.value.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);if(m){onMap(+m[1],+m[2])?(say(''),glide([+m[1],+m[2]],18)):say('Those coordinates don’t look right.')}return}
   if(t.name==='showrank'){const on=t.value==='yes';user.hide_rank=!on;store.showRank(on).then(refresh).catch(e=>{user.hide_rank=on;oops('rank',e);if(S.view==='settings')draw();say(why(e))});return}
   if(t.name?.startsWith('set-')){setPref(t.name.slice(4),t.value);theme();return}
-  if(S.view==='edit'){if(t.id==='ename')S.ed.name=t.value;if(t.id==='eplace')S.ed.place=t.value;if(/^e(type|layout|urinals)$/.test(t.name)){S.ed[t.name.slice(1)]=t.value;swap([[$('ubox'),canUrinal(S.ed.type,S.ed.layout)]])}return}
+  if(S.view==='edit'){if(t.id==='ename')S.ed.name=t.value;if(t.id==='eplace')S.ed.place=t.value;if(/^e(type|layout|urinals)$/.test(t.name)){S.ed[t.name.slice(1)]=t.value;swap([[$('ubox'),canUrinal(S.ed.type)]])}return}
   if(S.view==='hours'){if(t.name==='hmode'){S.hr.mode=t.value;$('times').hidden=t.value==='all'}if(t.id==='hopen')S.hr.open=t.value;if(t.id==='hclose')S.hr.close=t.value;return}
   if(S.view==='photo'){if(t.name==='anon')S.pic.anon=t.value==='1';return}
   if(S.view==='account'){
@@ -1523,7 +1523,7 @@ document.addEventListener('input',e=>{
     document.querySelectorAll(`[name=${t.name}]`).forEach(x=>{x.checked=d[k].includes(x.value)});return;
   }
   if(t.type==='radio')d[t.name]=['kind','type','layout','urinals'].includes(t.name)?t.value:+t.value;else d[t.id]=t.type==='checkbox'?t.checked:t.value;
-  if(t.name==='type'||t.name==='layout')swap([[$('ubox'),canUrinal(d.newRoom?d.type:rooms.find(x=>x.id===d.room)?.type,d.layout)],...(t.name==='type'?[[$('pwdbox'),d.type!=='PWD']]:[])],()=>{if(t.name==='type')for(const[k]of TICK)$('has-'+k).parentElement.hidden=!asks(k,d.type)});
+  if(t.name==='type')swap([[$('ubox'),canUrinal(d.type)],[$('pwdbox'),d.type!=='PWD']],()=>{for(const[k]of TICK)$('has-'+k).parentElement.hidden=!asks(k,d.type)});
   if(t.name==='kind')swap([[$('refillbox'),d.kind==='tabo'],...['pressure','cond'].map(k=>[document.querySelector(`[data-r=${k}]`),hosed(d.kind)])]);
   if(t.id==='access')swap([[$('feebox'),t.value==='paid']]);
 });
